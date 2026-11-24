@@ -1,4 +1,4 @@
-# 🛒 E-Commerce Customer Repeat-Purchase Prediction System
+# E-Commerce Customer Repeat-Purchase Prediction System
 
 An end-to-end Machine Learning pipeline and interactive **Streamlit** web application that predicts whether an existing customer will make a repeat purchase within the next **30 days**.
 
@@ -9,17 +9,17 @@ An end-to-end Machine Learning pipeline and interactive **Streamlit** web applic
 
 ---
 
-## 📌 Business Objective
+## Business Objective
 
 Can we predict which customers will come back and buy again?
 
-In e-commerce, retaining existing customers is up to **5× cheaper** than acquiring new ones. This project analyzes real transaction data (~1 million orders over 2 years from a UK online retailer) to accurately flag repeat buyers, allowing marketing teams to target high-propensity customers with personalized retention campaigns instead of blasting costly untargeted discounts.
+In e-commerce, retaining existing customers is up to **5x cheaper** than acquiring new ones. This project analyzes real transaction data (~1 million orders over 2 years from a UK online retailer) to accurately flag repeat buyers, allowing marketing teams to target high-propensity customers with personalized retention campaigns instead of blasting costly untargeted discounts.
 
 ![Evaluation Summary](docs/Measured_Evidence.png)
 
 ---
 
-## ⚙️ What Does This Project Do?
+## What Does This Project Do?
 
 1. **Cleans Messy Sales Data:** Automatically removes duplicate transactions, segregates cancellations/returns from valid purchases, and resolves missing customer identifiers.
 2. **Engineers Temporal Signals (RFM):** Computes customer recency, purchase frequency, monetary totals, and inter-purchase intervals without peeking into future data.
@@ -28,21 +28,21 @@ In e-commerce, retaining existing customers is up to **5× cheaper** than acquir
 
 ---
 
-## 📊 Model Performance on Unseen Future Data
+## Model Performance on Unseen Future Data
 
 The model was tested against **4 months of completely unseen future transactions** (August to November 2011). Here is how it performed:
 
 | Metric | Model Score | Business Interpretation |
 | :--- | :---: | :--- |
 | **Base Rate** | **20.8%** | In normal operations, only ~21 out of 100 customers return within 30 days. |
-| **Top 10% Lift** | **3.14×** | Customers in the model's top decile are **over 3 times more likely to purchase** than average. |
+| **Top 10% Lift** | **3.14x** | Customers in the model's top decile are **over 3 times more likely to purchase** than average. |
 | **ROC-AUC** | **0.791** | High discriminative power in ranking returning buyers above non-returning customers. |
-| **Precision** | **53.0%** | When the model flags a customer, it is correct 53% of the time (more than 2.5× the baseline). |
+| **Precision** | **53.0%** | When the model flags a customer, it is correct 53% of the time (more than 2.5x the baseline). |
 | **Recall** | **50.4%** | Captures over half of all returning buyers within the evaluation window. |
 
 ---
 
-## 🛡️ Preventing Temporal Data Leakage
+## Preventing Temporal Data Leakage
 
 ### What is Data Leakage?
 Data leakage occurs when a machine learning model accidentally learns from future data during training. For example, when predicting whether a customer will return in July, information from August or September cannot be used.
@@ -54,7 +54,7 @@ Data leakage occurs when a machine learning model accidentally learns from futur
 
 ---
 
-## 🚀 Quick Start (Running on Windows)
+## Quick Start (Running on Windows)
 
 You only need **Python 3.9+** installed. Double-click **`START_WINDOWS.bat`**, or run these commands in PowerShell:
 
@@ -77,7 +77,7 @@ Your browser will automatically open to `http://localhost:8501`.
 
 ---
 
-## 🧪 Running Automated Tests
+## Running Automated Tests
 
 To run the full suite of unit tests, feature calculations, and data leakage verification:
 
@@ -87,7 +87,7 @@ python -m unittest discover -s tests -v
 
 ---
 
-## 📂 Project Architecture
+## Project Architecture
 
 ```text
 ecommerce-customer-repeat-prediction/
@@ -105,7 +105,7 @@ ecommerce-customer-repeat-prediction/
 
 ---
 
-## 📚 Data Source & Citation
+## Data Source & Citation
 
 This project utilizes the **Online Retail II** dataset from the UCI Machine Learning Repository:  
 *Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository.*  
