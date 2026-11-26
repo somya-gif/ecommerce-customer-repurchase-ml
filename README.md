@@ -3,7 +3,7 @@
 An end-to-end Machine Learning pipeline and interactive **Streamlit** web application that predicts whether an existing customer will make a repeat purchase within the next **30 days**.
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Gradient%20Boosting-orange?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Logistic%20Regression-orange?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Web%20App-red?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Testing](https://img.shields.io/badge/Tests-Passing-brightgreen?logo=pytest&logoColor=white)](tests/)
 
@@ -23,7 +23,7 @@ In e-commerce, retaining existing customers is up to **5x cheaper** than acquiri
 
 1. **Cleans Messy Sales Data:** Automatically removes duplicate transactions, segregates cancellations/returns from valid purchases, and resolves missing customer identifiers.
 2. **Engineers Temporal Signals (RFM):** Computes customer recency, purchase frequency, monetary totals, and inter-purchase intervals without peeking into future data.
-3. **Trains & Benchmarks ML Models:** Compares multiple classification algorithms (Logistic Regression, Decision Trees, and Gradient Boosting) and selects the optimal model.
+3. **Trains & Benchmarks ML Models:** Compares multiple classification algorithms (Baseline Prior, Decision Trees, Random Forest, and Logistic Regression) and deploys Logistic Regression for production inference.
 4. **Interactive Web Dashboard:** A live **Streamlit** application displaying revenue trends, customer risk/propensity scoring, and exportable CSV target lists for marketing outreach.
 
 ---

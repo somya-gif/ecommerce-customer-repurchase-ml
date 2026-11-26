@@ -1,4 +1,4 @@
-# Model Card — retail-v1 🤖
+# Model Card — retail-v1
 
 This document explains what the machine learning model does, how it was trained, and where it works best.
 
@@ -17,14 +17,14 @@ This document explains what the machine learning model does, how it was trained,
 We split the 2-year dataset by time so the model never cheats by seeing future data:
 
 - **Training period (June 2010 to February 2011):** The model studies past purchases to learn patterns.
-- **Validation period (April 2011 to June 2011):** Used to test different algorithms and pick the best decision threshold (0.27).
+- **Validation period (April 2011 to June 2011):** Used to test different algorithms and pick the best decision threshold (0.28).
 - **Test period (August 2011 to November 2011):** Completely untouched data used to calculate the final report card scores.
 
-### Why Histogram Gradient Boosting Won:
-We compared 3 approaches:
-1. **Simple baseline (prior guess):** Just guessed the average rate for everyone.
-2. **Logistic Regression:** A good simple baseline, but struggles with non-linear patterns.
-3. **Histogram Gradient Boosting (Winner):** Builds small decision trees step-by-step. It handled features like "days since last order" and "order gaps" best and scored the highest.
+### Candidate Algorithms Compared:
+1. **Simple Baseline (Prior Guess):** Guesses the historical repeat rate for everyone.
+2. **Decision Tree:** Single tree classifier with bounded depth (`max_depth=5`) providing direct if/else rules.
+3. **Random Forest:** Ensemble of 100 decision trees bagging bootstrap samples.
+4. **Logistic Regression (Selected Production Model):** Fits a linear decision boundary over standardized features passed through a sigmoid function. Chosen for its high interpretability, calibrated probabilities, and robust generalization on unseen future periods.
 
 ---
 

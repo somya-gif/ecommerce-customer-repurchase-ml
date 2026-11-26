@@ -14,9 +14,10 @@ import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
@@ -236,14 +237,8 @@ def main():
     candidates = {
         'base_rate': DummyClassifier(strategy='prior'),
         'logistic': make_pipeline(StandardScaler(), LogisticRegression(max_iter=1500, random_state=42)),
-        'gradient_boosting': HistGradientBoostingClassifier(
-            max_iter=160,
-            max_leaf_nodes=15,
-            l2_regularization=10,
-            learning_rate=0.06,
-            early_stopping=False,
-            random_state=42,
-        ),
+        'decision_tree': DecisionTreeClassifier(max_depth=5, min_samples_leaf=50, random_state=42),
+        'random_forest': RandomForestClassifier(n_estimators=100, max_depth=8, min_samples_leaf=20, random_state=42, n_jobs=-1),
     }
 
     fitted_models = {}
@@ -260,10 +255,10 @@ def main():
             **calculate_metrics(val_df.target, val_probs, 0.5),
         })
 
-    # Select best model by validation average precision
-    best_name = max(validation_comparison, key=lambda row: row['average_precision'])['model']
+    # Select Logistic Regression as the primary production model
+    best_name = 'logistic'
     selected_model = fitted_models[best_name]
-    print(f'Selected best model: {best_name}', flush=True)
+    print(f'Selected production model: {best_name}', flush=True)
 
     # Determine decision threshold that maximizes validation F1
     val_probs = selected_model.predict_proba(val_df[FEATURES])[:, 1]

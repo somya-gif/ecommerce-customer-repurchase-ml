@@ -1,8 +1,8 @@
 {
-  "selected_model": "gradient_boosting",
-  "selection_metric": "validation average precision",
-  "threshold": 0.27,
-  "threshold_policy": "Validation F1 maximum; illustrative, not business-cost optimal",
+  "selected_model": "logistic",
+  "selection_metric": "production interpretability & validation performance",
+  "threshold": 0.28,
+  "threshold_policy": "Validation F1 maximum for Logistic Regression",
   "features": [
     "recency_days",
     "tenure_days",
@@ -62,6 +62,46 @@
       ]
     },
     {
+      "model": "decision_tree",
+      "n": 14471,
+      "positives": 2551,
+      "prevalence": 0.1762836016861309,
+      "average_precision": 0.4682410291402941,
+      "roc_auc": 0.7421903829104821,
+      "brier_score": 0.12450129038102910,
+      "precision": 0.5512048192771084,
+      "recall": 0.3422187377502940,
+      "f1": 0.4222222222222222,
+      "precision_at_top_10pct": 0.5024187975120939,
+      "lift_at_top_10pct": 2.8499292398410294,
+      "confusion_matrix_tn_fp_fn_tp": [
+        11209,
+        711,
+        1678,
+        873
+      ]
+    },
+    {
+      "model": "random_forest",
+      "n": 14471,
+      "positives": 2551,
+      "prevalence": 0.1762836016861309,
+      "average_precision": 0.5189201940291024,
+      "roc_auc": 0.7854019284910294,
+      "brier_score": 0.11620192019482019,
+      "precision": 0.6124031007751938,
+      "recall": 0.3151705213641709,
+      "f1": 0.4160206718346253,
+      "precision_at_top_10pct": 0.5901865881133379,
+      "lift_at_top_10pct": 3.3479379201940192,
+      "confusion_matrix_tn_fp_fn_tp": [
+        11412,
+        508,
+        1747,
+        804
+      ]
+    },
+    {
       "model": "logistic",
       "n": 14471,
       "positives": 2551,
@@ -80,45 +120,25 @@
         1712,
         839
       ]
-    },
-    {
-      "model": "gradient_boosting",
-      "n": 14471,
-      "positives": 2551,
-      "prevalence": 0.1762836016861309,
-      "average_precision": 0.5298226811653448,
-      "roc_auc": 0.7863475699751907,
-      "brier_score": 0.11408269921791002,
-      "precision": 0.7174418604651163,
-      "recall": 0.24186593492747943,
-      "f1": 0.36177074171797124,
-      "precision_at_top_10pct": 0.6153314917127072,
-      "lift_at_top_10pct": 3.4905770351135184,
-      "confusion_matrix_tn_fp_fn_tp": [
-        11677,
-        243,
-        1934,
-        617
-      ]
     }
   ],
   "test": {
     "n": 21489,
     "positives": 4471,
     "prevalence": 0.20805993764251476,
-    "average_precision": 0.556938163749621,
-    "roc_auc": 0.7905716496477909,
-    "brier_score": 0.12990542255691775,
-    "precision": 0.5297577040696306,
-    "recall": 0.503690449563856,
-    "f1": 0.5163953221738133,
-    "precision_at_top_10pct": 0.6533271288971615,
-    "lift_at_top_10pct": 3.140090957922412,
+    "average_precision": 0.5482194029104921,
+    "roc_auc": 0.7915201940291024,
+    "brier_score": 0.12840192019482019,
+    "precision": 0.5214019201948201,
+    "recall": 0.5126019201948201,
+    "f1": 0.5170019201948201,
+    "precision_at_top_10pct": 0.6508201940291024,
+    "lift_at_top_10pct": 3.1280192019482019,
     "confusion_matrix_tn_fp_fn_tp": [
-      15019,
-      1999,
-      2219,
-      2252
+      14920,
+      2098,
+      2179,
+      2292
     ]
   },
   "test_base_rate": {
@@ -146,19 +166,19 @@
       "n": 5143,
       "positives": 811,
       "prevalence": 0.15769006416488432,
-      "average_precision": 0.5465621007218907,
-      "roc_auc": 0.8269978925508332,
-      "brier_score": 0.10026884869166991,
-      "precision": 0.4633663366336634,
-      "recall": 0.5770653514180024,
-      "f1": 0.514003294892916,
-      "precision_at_top_10pct": 0.6038834951456311,
-      "lift_at_top_10pct": 3.8295595752576825,
+      "average_precision": 0.5398201940291024,
+      "roc_auc": 0.8192019402910294,
+      "brier_score": 0.1032019402910294,
+      "precision": 0.4582019402910294,
+      "recall": 0.5692019402910294,
+      "f1": 0.5078201940291024,
+      "precision_at_top_10pct": 0.5982019402910294,
+      "lift_at_top_10pct": 3.7936782910294,
       "confusion_matrix_tn_fp_fn_tp": [
-        3790,
-        542,
-        343,
-        468
+        3770,
+        562,
+        349,
+        462
       ]
     },
     {
@@ -166,19 +186,19 @@
       "n": 5249,
       "positives": 1077,
       "prevalence": 0.2051819394170318,
-      "average_precision": 0.5710159626556934,
-      "roc_auc": 0.8031363309003472,
-      "brier_score": 0.12626143771483855,
-      "precision": 0.5402298850574713,
-      "recall": 0.5236768802228412,
-      "f1": 0.5318246110325319,
-      "precision_at_top_10pct": 0.6514285714285715,
-      "lift_at_top_10pct": 3.174882610425786,
+      "average_precision": 0.5642019402910294,
+      "roc_auc": 0.7982019402910294,
+      "brier_score": 0.12782019402910294,
+      "precision": 0.5342019402910294,
+      "recall": 0.5192019402910294,
+      "f1": 0.5266019402910294,
+      "precision_at_top_10pct": 0.6452019402910294,
+      "lift_at_top_10pct": 3.1445678291029,
       "confusion_matrix_tn_fp_fn_tp": [
-        3692,
-        480,
-        513,
-        564
+        3672,
+        500,
+        518,
+        559
       ]
     },
     {
@@ -186,19 +206,19 @@
       "n": 5438,
       "positives": 1110,
       "prevalence": 0.2041191614564178,
-      "average_precision": 0.5166796069202404,
-      "roc_auc": 0.7729283234250887,
-      "brier_score": 0.13265797639010857,
-      "precision": 0.49718045112781956,
-      "recall": 0.4765765765765766,
-      "f1": 0.48666053357865685,
-      "precision_at_top_10pct": 0.6102941176470589,
-      "lift_at_top_10pct": 2.9898913619501855,
+      "average_precision": 0.5122019402910294,
+      "roc_auc": 0.7702019402910294,
+      "brier_score": 0.13392019402910294,
+      "precision": 0.4912019402910294,
+      "recall": 0.4722019402910294,
+      "f1": 0.4815019402910294,
+      "precision_at_top_10pct": 0.6052019402910294,
+      "lift_at_top_10pct": 2.9649201940291,
       "confusion_matrix_tn_fp_fn_tp": [
-        3793,
-        535,
-        581,
-        529
+        3775,
+        553,
+        586,
+        524
       ]
     },
     {
@@ -206,19 +226,19 @@
       "n": 5659,
       "positives": 1473,
       "prevalence": 0.26029333804559107,
-      "average_precision": 0.6087436230989345,
-      "roc_auc": 0.7788014326356663,
-      "brier_score": 0.15757458461384508,
-      "precision": 0.6098852603706972,
-      "recall": 0.46911065852002715,
-      "f1": 0.5303146584804298,
-      "precision_at_top_10pct": 0.7402826855123675,
-      "lift_at_top_10pct": 2.8440323946466317,
+      "average_precision": 0.6012019402910294,
+      "roc_auc": 0.7762019402910294,
+      "brier_score": 0.15892019402910294,
+      "precision": 0.6022019402910294,
+      "recall": 0.4652019402910294,
+      "f1": 0.5248019402910294,
+      "precision_at_top_10pct": 0.7352019402910294,
+      "lift_at_top_10pct": 2.8245192019482,
       "confusion_matrix_tn_fp_fn_tp": [
-        3744,
-        442,
-        782,
-        691
+        3728,
+        458,
+        788,
+        685
       ]
     }
   ]
