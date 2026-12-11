@@ -1,79 +1,29 @@
-"""
-End-to-end data and machine learning pipeline for repeat purchase prediction.
-Run directly with: python -m src.pipeline
-"""
-
+"""Retention Lens 2.0: train and export 180-day gross CLV predictions."""
 import json
-import sys
 import urllib.request
 import zipfile
 from pathlib import Path
-
 import joblib
 import numpy as np
 import pandas as pd
-import sklearn
-from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.inspection import permutation_importance
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.metrics import (
-    average_precision_score,
-    brier_score_loss,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
+from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-
-from .features import FEATURES, quality_and_clean, snapshot
+from .features import quality_and_clean
+from .clv_features import CLV_FEATURES, clv_snapshot, temporal_splits
+from .clv_model import fit, predict, evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data/processed'
 ARTIFACTS = ROOT / 'artifacts'
 DATA_URL = 'https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip'
 
-
-def dump_json(path: Path, obj: dict):
-    """Utility to write formatted JSON files."""
+def dump_json(path, obj):
     path.write_text(json.dumps(obj, indent=2, default=str), encoding='utf-8')
-
-
-def calculate_metrics(y_true, y_prob, threshold: float) -> dict:
-    """Calculates classification evaluation metrics and top-decile lift."""
-    pred = y_prob >= threshold
-    top_n = max(1, int(np.ceil(len(y_true) * 0.1)))
-    y_prob = np.asarray(y_prob)
-    y = np.asarray(y_true)
-    boundary = np.sort(y_prob)[-top_n]
-    above = y_prob > boundary
-    tied = y_prob == boundary
-    top_precision = (y[above].sum() + (top_n - above.sum()) * y[tied].mean()) / top_n
-    base_rate = float(np.mean(y_true))
-
-    return {
-        'n': len(y_true),
-        'positives': int(np.sum(y_true)),
-        'prevalence': base_rate,
-        'average_precision': float(average_precision_score(y_true, y_prob)),
-        'roc_auc': float(roc_auc_score(y_true, y_prob)),
-        'brier_score': float(brier_score_loss(y_true, y_prob)),
-        'precision': float(precision_score(y_true, pred, zero_division=0)),
-        'recall': float(recall_score(y_true, pred, zero_division=0)),
-        'f1': float(f1_score(y_true, pred, zero_division=0)),
-        'precision_at_top_10pct': float(top_precision),
-        'lift_at_top_10pct': float(top_precision / base_rate),
-        'confusion_matrix_tn_fp_fn_tp': confusion_matrix(y_true, pred, labels=[0, 1]).ravel().tolist(),
-    }
-
 
 def export_analytics_tables(purchases: pd.DataFrame, credits: pd.DataFrame, orders: pd.DataFrame, end_date: pd.Timestamp):
     """
-    Exports clean analytical tables used by the Streamlit app:
+    Exports clean analytical tables used by Power BI:
     - sales_orders.csv
     - customers.csv
     - calendar.csv
@@ -217,164 +167,37 @@ def main():
     print('Exporting analytics tables...', flush=True)
     export_analytics_tables(purchases, credits, orders, observation_end)
 
-    # Define time-based train, validation, and test snapshot dates
-    split_dates = {
-        'train': pd.date_range('2010-06-01', '2011-02-01', freq='MS'),
-        'validation': pd.date_range('2011-04-01', '2011-06-01', freq='MS'),
-        'test': pd.date_range('2011-08-01', '2011-11-01', freq='MS'),
-    }
-
-    # Ensure no temporal label overlap
-    assert split_dates['train'].max() + pd.Timedelta(days=30) < split_dates['validation'].min()
-    assert split_dates['validation'].max() + pd.Timedelta(days=30) < split_dates['test'].min()
-
-    print('Generating point-in-time features for all splits...', flush=True)
-    splits = {
-        name: pd.concat([snapshot(orders, d, with_label=True, observation_end=observation_end) for d in dates], ignore_index=True)
-        for name, dates in split_dates.items()
-    }
-    for name, df in splits.items():
-        df.to_csv(DATA / f'{name}_snapshots.csv', index=False)
-
-    train_df, val_df, test_df = splits['train'], splits['validation'], splits['test']
-
-    # Model candidates
-    candidates = {
-        'base_rate': DummyClassifier(strategy='prior'),
-        'logistic': make_pipeline(StandardScaler(), LogisticRegression(max_iter=1500, random_state=42)),
-        'decision_tree': DecisionTreeClassifier(max_depth=5, min_samples_leaf=50, random_state=42),
-        'random_forest': RandomForestClassifier(n_estimators=100, max_depth=8, min_samples_leaf=20, random_state=42, n_jobs=-1),
-    }
-
-    fitted_models = {}
-    validation_comparison = []
-
-    print('Training candidate models...', flush=True)
-    for name, model in candidates.items():
-        print(f' - Training {name}', flush=True)
-        model.fit(train_df[FEATURES], train_df.target)
-        val_probs = model.predict_proba(val_df[FEATURES])[:, 1]
-        fitted_models[name] = model
-        validation_comparison.append({
-            'model': name,
-            **calculate_metrics(val_df.target, val_probs, 0.5),
-        })
-
-    # Select the strongest non-baseline model using validation data only.
-    best_name = max(
-        (row for row in validation_comparison if row['model'] != 'base_rate'),
-        key=lambda row: row['average_precision'],
-    )['model']
-    selected_model = fitted_models[best_name]
-    print(f'Selected production model: {best_name}', flush=True)
-
-    # Determine decision threshold that maximizes validation F1
-    val_probs = selected_model.predict_proba(val_df[FEATURES])[:, 1]
-    candidate_thresholds = np.arange(0.05, 0.81, 0.01)
-    best_threshold = float(max(
-        candidate_thresholds,
-        key=lambda thresh: f1_score(val_df.target, val_probs >= thresh, zero_division=0),
-    ))
-    print(f'Optimal decision threshold: {best_threshold:.2f}', flush=True)
-
-    # Final evaluation on held-out test data
-    test_probs = selected_model.predict_proba(test_df[FEATURES])[:, 1]
-    test_metrics = calculate_metrics(test_df.target, test_probs, best_threshold)
-
-    report = {
-        'selected_model': best_name,
-        'selection_metric': 'validation average precision',
-        'threshold': best_threshold,
-        'threshold_policy': 'Validation F1 maximum',
-        'features': FEATURES,
-        'splits': {k: [str(x.date()) for x in ds] for k, ds in split_dates.items()},
-        'validation_candidates': validation_comparison,
-        'test': test_metrics,
-        'test_base_rate': calculate_metrics(
-            test_df.target,
-            fitted_models['base_rate'].predict_proba(test_df[FEATURES])[:, 1],
-            0.5,
-        ),
-    }
-
-    # Save test predictions and monthly breakout
-    test_predictions = test_df[['customer_id', 'snapshot_date', 'target']].copy()
-    test_predictions['probability'] = test_probs
-    test_predictions.to_csv(DATA / 'test_predictions.csv', index=False)
-
-    monthly_performance = []
-    for snapshot_dt, group in test_predictions.groupby('snapshot_date'):
-        monthly_performance.append({
-            'snapshot_date': str(snapshot_dt.date()),
-            **calculate_metrics(group.target, group.probability.to_numpy(), best_threshold),
-        })
-    report['test_by_month'] = monthly_performance
-    pd.DataFrame(monthly_performance).drop(columns=['confusion_matrix_tn_fp_fn_tp']).to_csv(
-        DATA / 'model_performance.csv', index=False
-    )
-
-    # Reliability / calibration bins
-    reliability = (
-        test_predictions.assign(bin=pd.cut(test_probs, np.linspace(0, 1, 11), include_lowest=True))
-        .groupby('bin', observed=True)
-        .agg(
-            mean_probability=('probability', 'mean'),
-            observed_rate=('target', 'mean'),
-            count=('target', 'size'),
-        )
-        .reset_index()
-    )
-    reliability.to_csv(DATA / 'calibration.csv', index=False)
-
-    # Permutation feature importance
-    print('Calculating feature importance...', flush=True)
-    importance = permutation_importance(
-        selected_model,
-        val_df[FEATURES],
-        val_df.target,
-        scoring='average_precision',
-        n_repeats=3,
-        random_state=42,
-    )
-    pd.DataFrame({
-        'feature': FEATURES,
-        'ap_decrease': importance.importances_mean,
-        'std': importance.importances_std,
-    }).sort_values('ap_decrease', ascending=False).to_csv(DATA / 'feature_importance.csv', index=False)
-
-    # Final scoring on the latest cutoff for production demo
-    print('Scoring current customer base for interactive app...', flush=True)
-    latest_snapshot = snapshot(orders, observation_end)
-    latest_snapshot['probability'] = selected_model.predict_proba(latest_snapshot[FEATURES])[:, 1]
-    latest_snapshot['predicted_repeat'] = (latest_snapshot.probability >= best_threshold).astype(int)
-    latest_snapshot['likelihood_band'] = pd.cut(
-        latest_snapshot.probability,
-        [-0.001, 0.20, 0.50, 1.0],
-        labels=['Low', 'Medium', 'High'],
-    ).astype(str)
-    latest_snapshot['model_version'] = 'retail-v1'
-    latest_snapshot.to_csv(DATA / 'customer_predictions.csv', index=False)
-
-    # Save model artifact bundle
-    bundle = {
-        'model': selected_model,
-        'features': FEATURES,
-        'threshold': best_threshold,
-        'snapshot_date': str(observation_end.date()),
-        'model_version': 'retail-v1',
-    }
-    joblib.dump(bundle, ARTIFACTS / 'model.joblib', compress=3)
-    dump_json(ARTIFACTS / 'metrics.json', report)
-
-    print('Pipeline complete! Summary:')
-    print(json.dumps({
-        'model': best_name,
-        'threshold': best_threshold,
-        'test_average_precision': test_metrics['average_precision'],
-        'test_base_rate': test_metrics['prevalence'],
-        'top_10pct_lift': test_metrics['lift_at_top_10pct'],
-    }, indent=2), flush=True)
-
+    splits = temporal_splits(orders, observation_end)
+    train, validation, test = (splits[k] for k in ('train', 'validation', 'test'))
+    for name, frame in splits.items():
+        frame.to_csv(DATA / f'clv_{name}_snapshots.csv', index=False)
+    bundle, comparison = fit(train, validation)
+    scored = predict(bundle, test)
+    scored.to_csv(DATA / 'clv_test_predictions.csv', index=False)
+    metrics = evaluate(scored)
+    direct = make_pipeline(StandardScaler(), LinearRegression())
+    direct.fit(train[CLV_FEATURES], train.target_revenue_180d)
+    actual = test.target_revenue_180d.to_numpy()
+    baselines = {}
+    for name, estimate in {
+        'historical_180d_revenue': test.revenue_180d.to_numpy(),
+        'direct_linear': np.maximum(direct.predict(test[CLV_FEATURES]), 0),
+        'training_mean': np.full(len(test), train.target_revenue_180d.mean()),
+    }.items():
+        baselines[name] = {'mae': float(np.abs(actual-estimate).mean()),
+                           'rmse': float(np.sqrt(np.mean((actual-estimate)**2)))}
+    latest = predict(bundle, clv_snapshot(orders, observation_end))
+    latest['model_version'] = 'clv-v2'
+    latest.to_csv(DATA / 'clv_customer_predictions.csv', index=False)
+    purchases.to_csv(DATA / 'fact_sales.csv', index=False)
+    credits.to_csv(DATA / 'fact_credits.csv', index=False)
+    joblib.dump(bundle, ARTIFACTS / 'clv_model.joblib', compress=3)
+    report = {'horizon_days': 180, 'currency': 'GBP', 'validation_candidates': comparison,
+              'selected_log_target': bundle['log_target'], 'test': metrics, 'baselines': baselines,
+              'splits': {k: sorted(v.snapshot_date.dt.strftime('%Y-%m-%d').unique().tolist()) for k,v in splits.items()}}
+    dump_json(ARTIFACTS / 'clv_metrics.json', report)
+    pd.DataFrame([metrics]).to_csv(DATA / 'clv_model_performance.csv', index=False)
+    print(json.dumps(report, indent=2))
 
 if __name__ == '__main__':
     main()
