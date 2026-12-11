@@ -28,19 +28,6 @@ Open the Power BI project in the `powerbi` directory. The report includes sales,
 
 See the [Windows and Power BI setup guide](docs/WINDOWS_AND_POWER_BI.md).
 
-## Measured results
-
-The 2011-06-01 held-out snapshot contained 4,933 customers. Purchase ROC-AUC was **0.790**, and average precision was **0.814**.
-
-| Forecast | MAE (GBP) | RMSE (GBP) |
-| --- | ---: | ---: |
-| Historical 180-day spend | 563.22 | 2,980.74 |
-| Two-stage CLV | 650.87 | 3,893.10 |
-| Training population mean | 1,429.98 | 4,952.00 |
-| Direct linear regression | 3,981.33 | 24,642.79 |
-
-The two-stage model underpredicted aggregate test spend by 19.6%. Historical spend had the lowest MAE and RMSE in this evaluation. Use the two-stage model to inspect purchase likelihood and conditional spend, and retain historical spend as the operational benchmark.
-
 ## Reporting
 
 | Export | Contents |

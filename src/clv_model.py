@@ -1,5 +1,7 @@
 """Two-stage gross revenue estimator; selection uses validation only."""
 import numpy as np
+from scipy.optimize import brentq
+from scipy.special import expit
 from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
@@ -11,6 +13,7 @@ SPENDING_FEATURES = {
     'recent_rfm': RECENT_RFM,
     'recent_rfm_and_tenure': [*RECENT_RFM, 'tenure_days', 'is_uk'],
 }
+SPENDING_CAP_QUANTILES = (1.0, 0.995)
 
 
 def signed_log1p(features):
@@ -23,8 +26,19 @@ def scaled_estimator(estimator, log_features):
     return make_pipeline(*steps, StandardScaler(), estimator)
 
 
+def calibrate_purchase_intercept(logits, observed):
+    """Adjust the intercept to the purchase rate in the later validation window."""
+    observed_rate = float(np.mean(observed))
+    if not 0 < observed_rate < 1:
+        raise ValueError('Purchase calibration requires buyers and non-buyers.')
+    lower = -50 - logits.max()
+    upper = 50 - logits.min()
+    return float(brentq(lambda offset: expit(logits + offset).mean() - observed_rate, lower, upper))
+
+
 def predict(bundle, frame):
-    p = bundle['classifier'].predict_proba(frame[CLV_FEATURES])[:, 1]
+    logits = bundle['classifier'].decision_function(frame[CLV_FEATURES])
+    p = expit(logits + bundle['purchase_intercept_adjustment'])
     log_spend = bundle['regressor'].predict(frame[bundle['spending_columns']])
     log_spend = np.clip(log_spend, *bundle['training_log_spend_range'])
     spend = np.maximum(np.exp(log_spend) * bundle['smearing'] - 1, 0)
@@ -39,38 +53,46 @@ def fit(train, validation):
     if y.nunique() != 2:
         raise ValueError('Training requires buyers and non-buyers.')
     classifiers = []
+    observed = validation.target_purchase_180d
     for log_features in (False, True):
         classifier = scaled_estimator(
             LogisticRegression(max_iter=2000, random_state=42), log_features
         ).fit(x, y)
-        p = classifier.predict_proba(validation[CLV_FEATURES])[:, 1]
-        brier = brier_score_loss(validation.target_purchase_180d, p)
-        classifiers.append((brier, log_features, classifier))
-    _, log_features, classifier = min(classifiers, key=lambda candidate: candidate[0])
+        logits = classifier.decision_function(validation[CLV_FEATURES])
+        offset = calibrate_purchase_intercept(logits, observed)
+        unadjusted_brier = brier_score_loss(observed, expit(logits))
+        calibrated_brier = brier_score_loss(observed, expit(logits + offset))
+        classifiers.append((calibrated_brier, log_features, classifier, offset, unadjusted_brier))
+    _, log_features, classifier, offset, _ = min(classifiers, key=lambda candidate: candidate[0])
     classification_comparison = [
-        {'log_features': uses_log, 'validation_brier': float(brier)}
-        for brier, uses_log, _ in classifiers
+        {'log_features': uses_log, 'validation_brier_uncalibrated': float(before),
+         'validation_brier_calibrated': float(after)}
+        for after, uses_log, _, _, before in classifiers
     ]
     buyers = train.loc[y == 1]
-    log_target = np.log1p(buyers.target_revenue_180d.to_numpy())
+    spending = buyers.target_revenue_180d.to_numpy()
     candidates = []
     for name, columns in SPENDING_FEATURES.items():
         features = buyers[columns]
-        regressor = scaled_estimator(LinearRegression(), log_features=True).fit(features, log_target)
-        smearing = float(np.mean(np.exp(log_target - regressor.predict(features))))
-        bundle = dict(
-            classifier=classifier, classifier_log_features=log_features,
-            classifier_validation=classification_comparison,
-            regressor=regressor, log_target=True, smearing=smearing,
-            spending_model=name, spending_columns=columns,
-            training_log_spend_range=(float(log_target.min()), float(log_target.max())),
-        )
-        scored = predict(bundle, validation)
-        error = mean_absolute_error(validation.target_revenue_180d, scored.predicted_clv_180d)
-        candidates.append((error, bundle))
+        for quantile in SPENDING_CAP_QUANTILES:
+            cap = float(np.quantile(spending, quantile))
+            log_target = np.log1p(np.minimum(spending, cap))
+            regressor = scaled_estimator(LinearRegression(), log_features=True).fit(features, log_target)
+            smearing = float(np.mean(np.exp(log_target - regressor.predict(features))))
+            bundle = dict(
+                classifier=classifier, classifier_log_features=log_features,
+                classifier_validation=classification_comparison, purchase_intercept_adjustment=offset,
+                regressor=regressor, log_target=True, smearing=smearing,
+                spending_cap_quantile=quantile, spending_model=name, spending_columns=columns,
+                training_log_spend_range=(float(log_target.min()), float(log_target.max())),
+            )
+            scored = predict(bundle, validation)
+            error = mean_absolute_error(validation.target_revenue_180d, scored.predicted_clv_180d)
+            candidates.append((error, bundle))
     best = min(candidates, key=lambda item: item[0])[1]
     return best, [
-        {'spending_model': b['spending_model'], 'validation_clv_mae': float(e)}
+        {'spending_model': b['spending_model'], 'spending_cap_quantile': b['spending_cap_quantile'],
+         'validation_clv_mae': float(e)}
         for e, b in candidates
     ]
 

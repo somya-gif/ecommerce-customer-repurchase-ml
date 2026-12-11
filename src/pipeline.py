@@ -196,7 +196,7 @@ def main():
     latest = predict(bundle, clv_snapshot(orders, observation_end))
     latest, segment_summary = segment_customers(latest)
     segment_summary.to_csv(DATA / 'clv_segments.csv', index=False)
-    latest['model_version'] = 'clv-v2'
+    latest['model_version'] = 'clv-v2-calibrated'
     latest.to_csv(DATA / 'clv_customer_predictions.csv', index=False)
     purchases.to_csv(DATA / 'fact_sales.csv', index=False)
     credits.to_csv(DATA / 'fact_credits.csv', index=False)
@@ -204,7 +204,9 @@ def main():
     report = {'horizon_days': 180, 'currency': 'GBP', 'validation_candidates': comparison,
               'classifier_validation': bundle['classifier_validation'],
               'classifier_log_features': bundle['classifier_log_features'],
+              'purchase_intercept_adjustment': bundle['purchase_intercept_adjustment'],
               'selected_spending_model': bundle['spending_model'],
+              'spending_cap_quantile': bundle['spending_cap_quantile'],
               'smearing_factor': bundle['smearing'],
               'selected_log_target': bundle['log_target'], 'test': metrics, 'baselines': baselines,
               'splits': {k: sorted(v.snapshot_date.dt.strftime('%Y-%m-%d').unique().tolist()) for k,v in splits.items()}}
