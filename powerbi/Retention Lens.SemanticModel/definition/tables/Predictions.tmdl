@@ -1,0 +1,76 @@
+table 'Predictions'
+	lineageTag: a24e6555-b6c2-5bed-a32e-6c0832f44a49
+
+	measure 'Total Forecast CLV' = SUM('Predictions'[Gross CLV])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 10fca6c7-f593-5b56-a5ae-4ffc5afc20e8
+
+	measure 'Average Forecast CLV' = AVERAGE('Predictions'[Gross CLV])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 1789503b-70a7-5396-b325-3a7744688147
+
+	measure 'Average Purchase Probability' = AVERAGE('Predictions'[Purchase Probability])
+		formatString: 0.0%
+		lineageTag: 356a83c1-3616-59d6-802c-12975751781e
+
+	measure 'Expected Returning Buyers' = SUM('Predictions'[Purchase Probability])
+		formatString: #,0
+		lineageTag: 4c03aa0a-2013-5bd0-afcd-0963ab87e7e8
+
+	measure 'Customers Scored' = DISTINCTCOUNT('Predictions'[Customer ID])
+		formatString: #,0
+		lineageTag: 47d2cd33-8f1e-5114-925a-870c1b02f391
+
+	column 'Customer ID'
+		dataType: string
+		lineageTag: 4da2eeaf-a025-5e17-9f84-c90e2e59d8d3
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column 'Snapshot Date'
+		dataType: dateTime
+		lineageTag: 252e2217-475c-5895-a7ca-4a2d2e1dd940
+		summarizeBy: none
+		sourceColumn: snapshot_date
+		formatString: yyyy-MM-dd
+
+	column 'Segment ID'
+		dataType: int64
+		lineageTag: 38d548ae-e69b-513c-8e7b-0186d114e32e
+		summarizeBy: none
+		sourceColumn: segment_id
+		formatString: 0
+
+	column 'Purchase Probability'
+		dataType: double
+		lineageTag: b1cbaf58-680e-59e8-9181-1a5189293437
+		summarizeBy: none
+		sourceColumn: purchase_probability_180d
+		formatString: 0.0%
+
+	column 'Conditional Spend'
+		dataType: double
+		lineageTag: 4ec14bdc-4db4-5399-8db1-2fa5deb0949d
+		summarizeBy: none
+		sourceColumn: conditional_spending_180d
+		formatString: £#,0;–£#,0;£0
+
+	column 'Gross CLV'
+		dataType: double
+		lineageTag: 36117451-a790-5e0c-8025-a897ef568303
+		summarizeBy: none
+		sourceColumn: predicted_clv_180d
+		formatString: £#,0;–£#,0;£0
+
+	partition 'Predictions' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="clv_customer_predictions"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"customer_id", "snapshot_date", "segment_id", "purchase_probability_180d", "conditional_spending_180d", "predicted_clv_180d"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"customer_id", type text}, {"snapshot_date", type datetime}, {"segment_id", Int64.Type}, {"purchase_probability_180d", type number}, {"conditional_spending_180d", type number}, {"predicted_clv_180d", type number}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

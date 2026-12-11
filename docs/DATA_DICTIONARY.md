@@ -1,67 +1,21 @@
-# Data Dictionary 📖
+# Data dictionary
 
-This guide explains what each file, number, and feature in the project means in plain English.
+Each export is under `data/processed`. Currency values are in GBP. Model and customer exports use identified customers with at least one purchase before the snapshot. In `sales_orders.csv`, `UNKNOWN` denotes anonymous purchases, which contribute to reporting totals.
 
----
+| File | Grain | Fields used in reporting |
+| --- | --- | --- |
+| `clv_customer_predictions.csv` | One row per identified customer at the latest snapshot | `customer_id`, `snapshot_date`, `country` from the last observed purchase, `purchase_probability_180d` from 0 to 1, `conditional_spending_180d` in GBP among expected buyers, their product `predicted_clv_180d`, and `segment_id` |
+| `clv_segments.csv` | One row per segment at the latest snapshot | Counts, medians for recency, orders and revenue, average purchase probability, and average and total predicted CLV |
+| `clv_model_performance.csv` | One row for the test snapshot | Classification ROC-AUC, average precision and Brier score, conditional spend MAE, CLV MAE, RMSE, R², WAPE and aggregate bias |
+| `clv_train_snapshots.csv`, `clv_validation_snapshots.csv`, `clv_test_snapshots.csv` | One row per customer and snapshot date | Historical features and realized `target_purchase_180d` and `target_revenue_180d` over the next 180 days |
+| `clv_test_predictions.csv` | One row per customer in the held-out snapshot | Test features and targets alongside the model predictions |
+| `customers.csv` | One row per known customer | First observed purchase, last observed country and first observed purchase month |
+| `calendar.csv` | One row per date | Date, calendar month and year |
+| `sales_orders.csv` | One row per purchase invoice | Order ID, customer ID, invoice timestamp, date, month, gross revenue, units, country and repeat-order flag |
+| `known_customer_orders.csv` | One row per identified customer and purchase invoice | Customer ID, order ID, date, revenue and country |
+| `fact_sales.csv`, `fact_credits.csv` | One row per cleaned invoice line | Sales revenue for positive purchase lines and credit amount for negative-quantity lines |
+| `daily_sales.csv` | One row per date | Gross sales, credits, net invoiced sales, orders and units |
+| `cohort_retention.csv` | One row per acquisition cohort and report month | Cohort size, active unique customers, months since first observed purchase and active share of the cohort |
+| `monthly_retention.csv` | One row per active complete month | New and returning customers, share of the prior month's active customers who returned, and returning share of the current month |
 
-## 1. Where the Data Comes From
-
-We use the public **UCI Online Retail II** dataset. It contains **1,067,371 rows** of real store sales from December 2009 to December 2011.
-
-- **Important:** Each row is **one item in an invoice**, not one full order. For example, if a customer bought 5 different gift items in one visit, that order takes up 5 rows.
-- **Cleaning steps:**
-  - Removed 34,335 exact duplicate rows.
-  - Separated cancelled orders and returns (invoices starting with `C`) from real purchases.
-  - Handled rows with missing customer IDs (they count towards total store sales, but cannot be used for customer predictions).
-
----
-
-## 2. Generated Files and Tables
-
-| File Name | What is in it? | Key Column |
-|---|---|---|
-| `sales_orders.csv` | Every real order with total amount, date, customer ID, and country. | `order_id` |
-| `customers.csv` | List of all known customers with their first purchase date and country. | `customer_id` |
-| `daily_sales.csv` | Daily summary of gross sales, returns, net sales, and order counts. | `date` |
-| `monthly_retention.csv` | Month-by-month summary of new vs. returning customers. | `month` |
-| `cohort_retention.csv` | Tracks groups of customers by the month they first bought to see how many return over time. | `cohort` + `month` |
-| `customer_predictions.csv` | Each customer's predicted chance of buying again in the next 30 days. | `customer_id` |
-| `model_performance.csv` | How well the model performed month by month on test data. | `snapshot_date` |
-
----
-
-## 3. Important Business Metrics Explained
-
-- **Gross Sales:** The total money received from all purchases before returns or discounts.
-- **Credits (Returns):** The money refunded for returned or cancelled items.
-- **Net Sales:** Gross sales minus returns (`Net Sales = Gross Sales - Credits`).
-- **Orders:** Total count of unique completed invoices.
-- **Monthly Retention:** The percentage of last month's active buyers who bought again this month.
-- **Cohort Retention:** The percentage of customers from a specific starting month who returned in month 1, month 2, month 3, etc.
-
----
-
-## 4. Features Used by the Machine Learning Model
-
-To predict whether a customer will buy in the next 30 days, the model looks at **11 signals** calculated strictly before the prediction date:
-
-| Feature Name | What does it measure? | Why does it help? |
-|---|---|---|
-| `recency_days` | Days since the customer's last purchase. | People who bought recently are much more likely to buy again soon. |
-| `tenure_days` | Days since the customer's very first order. | Shows if they are a brand new customer or a long-time customer. |
-| `orders_lifetime` | Total number of orders placed so far. | Measures how loyal/frequent the customer is. |
-| `revenue_lifetime` | Total money spent so far (£). | High-spending customers often have different habits. |
-| `average_order_value` | Average money spent per order (`revenue / orders`). | Measures basket size. |
-| `orders_30d` | Number of orders in the past 30 days. | Captures very recent activity spikes. |
-| `orders_90d` | Number of orders in the past 90 days. | Captures medium-term activity. |
-| `revenue_90d` | Total money spent in the past 90 days (£). | Shows recent spending power. |
-| `mean_gap_days` | Average number of days between orders (-1 if only 1 order). | Helps identify customers who buy on a steady rhythm (e.g. every 2 weeks). |
-| `active_months` | Number of different months the customer bought in. | Distinguishes steady repeat buyers from one-time bulk buyers. |
-| `is_uk` | 1 if customer lives in the UK, 0 otherwise. | Local customers may order more frequently than international ones. |
-
----
-
-## 5. What is the Target?
-
-- **Target = 1:** The customer placed at least one real order within the next 30 days.
-- **Target = 0:** The customer did not place any order in the next 30 days.
+Read customer IDs as text, snapshot and order dates as dates or timestamps, probabilities and rates as decimals, and money as currency. Segment IDs are ordered by the monetary centroid within each run. A customer can change segments after retraining.

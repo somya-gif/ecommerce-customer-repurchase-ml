@@ -1,112 +1,58 @@
-# E-Commerce Customer Repeat-Purchase Prediction System
+# Retention Lens
 
-An end-to-end Machine Learning pipeline and interactive **Streamlit** web application that predicts whether an existing customer will make a repeat purchase within the next **30 days**.
+This project forecasts the next 180 days of gross purchase revenue for existing customers of a UK online retailer. It uses both years of the UCI Online Retail II dataset.
 
-[![Python](https://img.shields.io/badge/Python-3.9%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Logistic%20Regression-orange?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Web%20App-red?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![Testing](https://img.shields.io/badge/Tests-Passing-brightgreen?logo=pytest&logoColor=white)](tests/)
+- **Repeat purchase.** Logistic regression estimates the probability of a purchase in the next 180 days.
+- **Conditional spending.** Linear regression fits log gross GBP spend among returning buyers. A training-based smearing factor converts predictions back to pounds.
+- **Expected CLV.** The pipeline multiplies purchase probability by predicted spending given a purchase.
+- **Customer segments.** K-Means groups the latest customer snapshot using recency, order frequency, and gross spending. Segment profiles summarize their predicted CLV and recent behavior.
 
----
+## Run on Windows
 
-## Business Objective
-
-Can we predict which customers will come back and buy again?
-
-In e-commerce, retaining existing customers is up to **5x cheaper** than acquiring new ones. This project analyzes real transaction data (~1 million orders over 2 years from a UK online retailer) to accurately flag repeat buyers, allowing marketing teams to target high-propensity customers with personalized retention campaigns instead of blasting costly untargeted discounts.
-
-![Evaluation Summary](docs/Measured_Evidence.png)
-
----
-
-## What Does This Project Do?
-
-1. **Cleans Messy Sales Data:** Automatically removes duplicate transactions, segregates cancellations/returns from valid purchases, and resolves missing customer identifiers.
-2. **Engineers Temporal Signals (RFM):** Computes customer recency, purchase frequency, monetary totals, and inter-purchase intervals without peeking into future data.
-3. **Trains & Benchmarks ML Models:** Compares multiple classification algorithms (Baseline Prior, Decision Trees, Random Forest, and Logistic Regression) and deploys Logistic Regression for production inference.
-4. **Interactive Web Dashboard:** A live **Streamlit** application displaying revenue trends, customer risk/propensity scoring, and exportable CSV target lists for marketing outreach.
-
----
-
-## Model Performance on Unseen Future Data
-
-The model was tested against **4 months of completely unseen future transactions** (August to November 2011). Here is how it performed:
-
-| Metric | Model Score | Business Interpretation |
-| :--- | :---: | :--- |
-| **Base Rate** | **20.8%** | In normal operations, only ~21 out of 100 customers return within 30 days. |
-| **Top 10% Lift** | **3.14x** | Customers in the model's top decile are **over 3 times more likely to purchase** than average. |
-| **ROC-AUC** | **0.791** | High discriminative power in ranking returning buyers above non-returning customers. |
-| **Precision** | **53.0%** | When the model flags a customer, it is correct 53% of the time (more than 2.5x the baseline). |
-| **Recall** | **50.4%** | Captures over half of all returning buyers within the evaluation window. |
-
----
-
-## Preventing Temporal Data Leakage
-
-### What is Data Leakage?
-Data leakage occurs when a machine learning model accidentally learns from future data during training. For example, when predicting whether a customer will return in July, information from August or September cannot be used.
-
-### How Data Leakage Was Prevented:
-- **Strict Temporal Train/Test Split:** Models were trained on historical records (2010 to early 2011) and tested strictly on later periods (late 2011), with a safety buffer between windows.
-- **Point-in-Time Feature Calculations:** When computing RFM metrics, all orders placed after the designated cutoff timestamp are strictly ignored.
-- **Automated Regression Leakage Test:** A dedicated unit test in [`tests/test_features.py`](tests/test_features.py) intentionally mutates future transactions and mathematically asserts that historical feature vectors remain 100% invariant.
-
----
-
-## Quick Start (Running on Windows)
-
-You only need **Python 3.9+** installed. Double-click **`START_WINDOWS.bat`**, or run these commands in PowerShell:
+Install Python 3.12 alongside your current Python version, then run `START_WINDOWS.bat` from the repository root. You can also run these commands in PowerShell:
 
 ```powershell
-# 1. Create and activate a virtual environment
-python -m venv .venv
-.\.venv\Scripts\activate
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. Ingest data and train model (~3 minutes on first run)
-python -m src.pipeline
-
-# 4. Launch the web dashboard
-streamlit run app.py
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m src.pipeline
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Your browser will automatically open to `http://localhost:8501`.
+The first run fetches the source workbook from UCI and caches it in `data/raw`. Scoring exports appear in `data/processed` and model metrics in `artifacts/clv_metrics.json`.
 
----
+## PostgreSQL and Power BI
 
-## Running Automated Tests
+Run `./RUN_ETL.ps1` after configuring a local database and credentials. Use `./RUN_ETL.ps1 -LoadOnly` to reload verified outputs without training again. The loader refreshes the `retention` schema in one transaction.
 
-To run the full suite of unit tests, feature calculations, and data leakage verification:
+Open the Power BI project in the `powerbi` directory. The report includes sales, customer opportunities, retention cohorts, and held-out model evaluation. Power Query imports the PostgreSQL warehouse, and the semantic model includes DAX measures and dimension relationships.
 
-```powershell
-python -m unittest discover -s tests -v
-```
+See the [Windows and Power BI setup guide](docs/WINDOWS_AND_POWER_BI.md).
 
----
+## Measured results
 
-## Project Architecture
+The 2011-06-01 held-out snapshot contained 4,933 customers. Purchase ROC-AUC was **0.790**, and average precision was **0.814**.
 
-```text
-ecommerce-customer-repeat-prediction/
-├── app.py                     # Streamlit interactive web application
-├── START_WINDOWS.bat          # 1-click Windows runner
-├── requirements.txt           # Project dependencies
-├── docs/                      # Model charts & measured evidence
-├── src/                       # Core ML source code
-│   ├── pipeline.py            # End-to-end data ingestion & model training
-│   ├── features.py            # Point-in-time RFM feature engineering
-│   └── data.py                # Data cleaning & preprocessing
-└── tests/                     # Unit testing & data leakage checks
-    └── test_features.py       # Strict temporal invariants test
-```
+| Forecast | MAE (GBP) | RMSE (GBP) |
+| --- | ---: | ---: |
+| Historical 180-day spend | 563.22 | 2,980.74 |
+| Two-stage CLV | 650.87 | 3,893.10 |
+| Training population mean | 1,429.98 | 4,952.00 |
+| Direct linear regression | 3,981.33 | 24,642.79 |
 
----
+The two-stage model underpredicted aggregate test spend by 19.6%. Historical spend had the lowest MAE and RMSE in this evaluation. Use the two-stage model to inspect purchase likelihood and conditional spend, and retain historical spend as the operational benchmark.
 
-## Data Source & Citation
+## Reporting
 
-This project utilizes the **Online Retail II** dataset from the UCI Machine Learning Repository:  
-*Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository.*  
-Available via [DOI: 10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D) (CC BY 4.0).
+| Export | Contents |
+| --- | --- |
+| `clv_customer_predictions.csv` | Latest purchase probability, conditional spending, CLV and segment per customer |
+| `clv_segments.csv` | Segment counts, typical behavior and aggregate predicted CLV |
+| `clv_model_performance.csv` | Metrics from the held-out 180-day test set |
+| `daily_sales.csv`, `cohort_retention.csv`, `monthly_retention.csv` | Daily sales reconciliation, cohort retention and monthly customer trends |
+| `customers.csv`, `calendar.csv`, `sales_orders.csv` | Customer and date dimensions and order-level sales |
+
+See the [data dictionary](docs/DATA_DICTIONARY.md) and [model card](docs/MODEL_CARD.md) for definitions and evaluation details.
+
+## Data source
+
+Chen, D. (2012). *Online Retail II*. UCI Machine Learning Repository. [DOI 10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). CC BY 4.0.

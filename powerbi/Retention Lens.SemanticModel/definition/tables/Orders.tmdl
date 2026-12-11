@@ -1,0 +1,52 @@
+table 'Orders'
+	lineageTag: c6974358-224d-5b1e-96d8-762ec0e2dc5d
+
+	measure 'Repeat Order Share' = DIVIDE(SUM('Orders'[Repeat Flag]), CALCULATE(COUNTROWS('Orders'), 'Orders'[Customer ID] <> "UNKNOWN"))
+		formatString: 0.0%
+		lineageTag: 72327657-5e82-5739-bfdd-dcdaee1ce76d
+
+	column 'Order ID'
+		dataType: string
+		lineageTag: 2e6863d8-596d-5a7c-b70e-8d57ff1a2380
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column 'Customer ID'
+		dataType: string
+		lineageTag: 10082c16-cd10-52bc-b635-11a54a18537e
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column 'Date'
+		dataType: dateTime
+		lineageTag: a217e996-a6c2-5b46-8ced-9de8a2e5da2c
+		summarizeBy: none
+		sourceColumn: date
+		formatString: yyyy-MM-dd
+
+	column 'Gross Revenue'
+		dataType: decimal
+		lineageTag: 91b2951c-be2f-56e3-8924-c587ba9fa2d7
+		summarizeBy: none
+		sourceColumn: revenue
+		formatString: £#,0;–£#,0;£0
+
+	column 'Repeat Flag'
+		dataType: int64
+		lineageTag: 687d5c97-f02b-5af9-ad3f-d9e8bed91051
+		summarizeBy: none
+		sourceColumn: is_repeat_order
+		formatString: 0
+
+	partition 'Orders' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="sales_orders"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"order_id", "customer_id", "date", "revenue", "is_repeat_order"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"order_id", type text}, {"customer_id", type text}, {"date", type datetime}, {"revenue", Currency.Type}, {"is_repeat_order", Int64.Type}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

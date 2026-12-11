@@ -2,18 +2,32 @@
 import numpy as np
 from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, roc_auc_score, average_precision_score, brier_score_loss
 from .clv_features import CLV_FEATURES
 
+RECENT_RFM = ['recency_days', 'orders_180d', 'revenue_180d']
+SPENDING_FEATURES = {
+    'recent_rfm': RECENT_RFM,
+    'recent_rfm_and_tenure': [*RECENT_RFM, 'tenure_days', 'is_uk'],
+}
+
+
+def signed_log1p(features):
+    """Compress numerical tails while retaining the no-gap sentinel."""
+    return np.sign(features) * np.log1p(np.abs(features))
+
+
+def scaled_estimator(estimator, log_features):
+    steps = [FunctionTransformer(signed_log1p)] if log_features else []
+    return make_pipeline(*steps, StandardScaler(), estimator)
+
 
 def predict(bundle, frame):
-    x = frame[CLV_FEATURES]
-    p = bundle['classifier'].predict_proba(x)[:, 1]
-    raw = bundle['regressor'].predict(x)
-    if bundle['log_target']:
-        raw = np.exp(raw) * bundle['smearing'] - 1
-    spend = np.maximum(raw, 0)
+    p = bundle['classifier'].predict_proba(frame[CLV_FEATURES])[:, 1]
+    log_spend = bundle['regressor'].predict(frame[bundle['spending_columns']])
+    log_spend = np.clip(log_spend, *bundle['training_log_spend_range'])
+    spend = np.maximum(np.exp(log_spend) * bundle['smearing'] - 1, 0)
     return frame.assign(purchase_probability_180d=p,
                         conditional_spending_180d=spend,
                         predicted_clv_180d=p * spend)
@@ -24,22 +38,41 @@ def fit(train, validation):
     y = train.target_purchase_180d
     if y.nunique() != 2:
         raise ValueError('Training requires buyers and non-buyers.')
-    classifier = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000, random_state=42))
-    classifier.fit(x, y)
+    classifiers = []
+    for log_features in (False, True):
+        classifier = scaled_estimator(
+            LogisticRegression(max_iter=2000, random_state=42), log_features
+        ).fit(x, y)
+        p = classifier.predict_proba(validation[CLV_FEATURES])[:, 1]
+        brier = brier_score_loss(validation.target_purchase_180d, p)
+        classifiers.append((brier, log_features, classifier))
+    _, log_features, classifier = min(classifiers, key=lambda candidate: candidate[0])
+    classification_comparison = [
+        {'log_features': uses_log, 'validation_brier': float(brier)}
+        for brier, uses_log, _ in classifiers
+    ]
     buyers = train.loc[y == 1]
-    target = buyers.target_revenue_180d.to_numpy()
+    log_target = np.log1p(buyers.target_revenue_180d.to_numpy())
     candidates = []
-    for log_target in (False, True):
-        regressor = make_pipeline(StandardScaler(), LinearRegression())
-        transformed = np.log1p(target) if log_target else target
-        regressor.fit(buyers[CLV_FEATURES], transformed)
-        smearing = float(np.mean(np.exp(transformed - regressor.predict(buyers[CLV_FEATURES])))) if log_target else 1.0
-        bundle = dict(classifier=classifier, regressor=regressor, log_target=log_target, smearing=smearing)
+    for name, columns in SPENDING_FEATURES.items():
+        features = buyers[columns]
+        regressor = scaled_estimator(LinearRegression(), log_features=True).fit(features, log_target)
+        smearing = float(np.mean(np.exp(log_target - regressor.predict(features))))
+        bundle = dict(
+            classifier=classifier, classifier_log_features=log_features,
+            classifier_validation=classification_comparison,
+            regressor=regressor, log_target=True, smearing=smearing,
+            spending_model=name, spending_columns=columns,
+            training_log_spend_range=(float(log_target.min()), float(log_target.max())),
+        )
         scored = predict(bundle, validation)
         error = mean_absolute_error(validation.target_revenue_180d, scored.predicted_clv_180d)
         candidates.append((error, bundle))
     best = min(candidates, key=lambda item: item[0])[1]
-    return best, [{'log_target': b['log_target'], 'validation_clv_mae': float(e)} for e, b in candidates]
+    return best, [
+        {'spending_model': b['spending_model'], 'validation_clv_mae': float(e)}
+        for e, b in candidates
+    ]
 
 
 def evaluate(scored):

@@ -1,0 +1,46 @@
+table 'Cohorts'
+	lineageTag: d154c038-4fd5-52e5-8b61-94f39d0fd741
+
+	measure 'Cohort Retention' = IF(HASONEVALUE('Cohorts'[Months After First Purchase]), DIVIDE(SUM('Cohorts'[Active Customers]), SUM('Cohorts'[Cohort Size])))
+		formatString: 0.0%
+		lineageTag: 94e5cf90-5a2f-53bf-9dd9-f65819c63026
+
+	column 'Cohort'
+		dataType: string
+		lineageTag: 4307ef8f-7694-5e1b-a847-0c1698ebb91b
+		summarizeBy: none
+		sourceColumn: cohort
+
+	column 'Months After First Purchase'
+		dataType: int64
+		lineageTag: 4dc28aa3-c8a1-5d40-a3bb-4be32ce190fd
+		summarizeBy: none
+		sourceColumn: month_index
+		formatString: 0
+
+	column 'Active Customers'
+		dataType: int64
+		lineageTag: 56601b3c-dd31-5bb3-a8b7-1f0f0a1aacc1
+		summarizeBy: none
+		sourceColumn: active_customers
+		formatString: #,0
+
+	column 'Cohort Size'
+		dataType: int64
+		lineageTag: 6036d864-81df-54c1-bb5a-7790f76e7e3b
+		summarizeBy: none
+		sourceColumn: cohort_size
+		formatString: #,0
+
+	partition 'Cohorts' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="cohort_retention"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"cohort", "month_index", "active_customers", "cohort_size"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"cohort", type text}, {"month_index", Int64.Type}, {"active_customers", Int64.Type}, {"cohort_size", Int64.Type}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

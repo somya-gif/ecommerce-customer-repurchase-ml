@@ -1,0 +1,57 @@
+table 'Monthly Retention'
+	lineageTag: c01e46f9-eb51-58c6-b1b9-3086b02185fc
+
+	measure 'Month-to-Month Retention' = DIVIDE(SUM('Monthly Retention'[Retained Customers]), SUM('Monthly Retention'[Previous Customers]))
+		formatString: 0.0%
+		lineageTag: 0ac09d76-d72f-58cc-95e1-6bd2bf9572d7
+
+	measure 'Returning Customer Share' = DIVIDE(SUM('Monthly Retention'[Returning Customers]), SUM('Monthly Retention'[Active Customers]))
+		formatString: 0.0%
+		lineageTag: 5b502e91-f704-5e6f-af25-d8857c65f695
+
+	column 'Month'
+		dataType: string
+		lineageTag: 1fca45ff-25b6-55e7-bca7-ffc0edd73b97
+		summarizeBy: none
+		sourceColumn: month
+
+	column 'Active Customers'
+		dataType: int64
+		lineageTag: 246981a4-79a0-5b65-87c0-d9023a2c9445
+		summarizeBy: none
+		sourceColumn: active_customers
+		formatString: #,0
+
+	column 'Previous Customers'
+		dataType: int64
+		lineageTag: ea3723e6-6948-50e2-89f8-346905ba8463
+		summarizeBy: none
+		sourceColumn: previous_month_customers
+		formatString: #,0
+
+	column 'Retained Customers'
+		dataType: int64
+		lineageTag: dc5a9ebe-2a3b-5dcc-9be8-3c17a91a1417
+		summarizeBy: none
+		sourceColumn: retained_from_previous_month
+		formatString: #,0
+
+	column 'Returning Customers'
+		dataType: int64
+		lineageTag: 280ed0a6-5b78-5ab4-8aa8-54b9160c741d
+		summarizeBy: none
+		sourceColumn: returning_customers
+		formatString: #,0
+
+	partition 'Monthly Retention' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="monthly_retention"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"month", "active_customers", "previous_month_customers", "retained_from_previous_month", "returning_customers"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"month", type text}, {"active_customers", Int64.Type}, {"previous_month_customers", Int64.Type}, {"retained_from_previous_month", Int64.Type}, {"returning_customers", Int64.Type}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

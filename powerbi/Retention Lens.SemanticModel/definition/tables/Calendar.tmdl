@@ -1,0 +1,35 @@
+table 'Calendar'
+	lineageTag: be103449-a8f0-56ba-aa59-99a0cba3fc16
+
+	column 'Date'
+		dataType: dateTime
+		lineageTag: a4ba0d3d-3a02-530c-b5d7-97f78934fd35
+		summarizeBy: none
+		sourceColumn: date
+		formatString: yyyy-MM-dd
+
+	column 'Month'
+		dataType: string
+		lineageTag: af28b7c0-db9a-5aba-b9eb-de50e642fe5e
+		summarizeBy: none
+		sourceColumn: month
+
+	column 'Year'
+		dataType: int64
+		lineageTag: 633bb984-85f2-508b-b6c1-8330f230bd04
+		summarizeBy: none
+		sourceColumn: year
+		formatString: 0
+
+	partition 'Calendar' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="calendar"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"date", "month", "year"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"date", type datetime}, {"month", type text}, {"year", Int64.Type}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

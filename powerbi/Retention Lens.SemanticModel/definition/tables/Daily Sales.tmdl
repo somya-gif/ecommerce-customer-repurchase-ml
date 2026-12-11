@@ -1,0 +1,66 @@
+table 'Daily Sales'
+	lineageTag: 2e15adc4-589a-57e3-b4a1-bfd89f4f6e3d
+
+	measure 'Gross Revenue' = SUM('Daily Sales'[Gross Sales])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 91a4b2c4-c314-5283-9ac7-6d5185fe9970
+
+	measure 'Net Invoiced Revenue' = SUM('Daily Sales'[Net Sales])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 3393895d-bde1-56b0-a56a-d05770d7e6aa
+
+	measure 'Gross Credits' = SUM('Daily Sales'[Credits])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 670d2074-816e-5738-a8cc-3ff154134fca
+
+	measure 'Orders Placed' = SUM('Daily Sales'[Order Count])
+		formatString: #,0
+		lineageTag: 62a8238e-feed-5193-927a-3f62fd6f95f0
+
+	column 'Date'
+		dataType: dateTime
+		lineageTag: f8bdad49-64dc-59ae-b3d8-7da3eadaaf9d
+		summarizeBy: none
+		sourceColumn: date
+		formatString: yyyy-MM-dd
+
+	column 'Gross Sales'
+		dataType: decimal
+		lineageTag: 01fb837a-1172-5981-9029-c2aa6b0ad264
+		summarizeBy: none
+		sourceColumn: gross_sales
+		formatString: £#,0;–£#,0;£0
+
+	column 'Net Sales'
+		dataType: decimal
+		lineageTag: fdbc605b-ee12-5d09-9c97-1d3839a9c09e
+		summarizeBy: none
+		sourceColumn: net_invoiced_sales
+		formatString: £#,0;–£#,0;£0
+
+	column 'Credits'
+		dataType: decimal
+		lineageTag: e76c71f3-706e-59b9-99d4-1d74a12b988b
+		summarizeBy: none
+		sourceColumn: credits
+		formatString: £#,0;–£#,0;£0
+
+	column 'Order Count'
+		dataType: int64
+		lineageTag: c512076c-7b56-5315-840b-db83d1e0f58d
+		summarizeBy: none
+		sourceColumn: orders
+		formatString: #,0
+
+	partition 'Daily Sales' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="daily_sales"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"date", "gross_sales", "net_invoiced_sales", "credits", "orders"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"date", type datetime}, {"gross_sales", Currency.Type}, {"net_invoiced_sales", Currency.Type}, {"credits", Currency.Type}, {"orders", Int64.Type}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

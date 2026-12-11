@@ -9,7 +9,8 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from src.features import FEATURES
+from src.clv_features import HORIZON
+from src.clv_model import predict
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data/processed'
@@ -19,17 +20,25 @@ class ArtifactIntegrity(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        if not (DATA / 'customer_predictions.csv').exists():
+        if not (DATA / 'clv_customer_predictions.csv').exists():
             raise unittest.SkipTest("Run 'python -m src.pipeline' first to generate processed data for integration tests.")
 
     def test_export_scores_match_model(self):
         """Verifies exported probabilities match direct model predictions."""
-        bundle = joblib.load(ROOT / 'artifacts/model.joblib')
-        df = pd.read_csv(DATA / 'customer_predictions.csv', float_precision='round_trip')
-        model_probs = bundle['model'].predict_proba(df[FEATURES])[:, 1]
-        np.testing.assert_allclose(model_probs, df.probability, atol=1e-10)
+        bundle = joblib.load(ROOT / 'artifacts/clv_model.joblib')
+        df = pd.read_csv(DATA / 'clv_customer_predictions.csv', float_precision='round_trip')
+        scored = predict(bundle, df)
+        score_columns = ['purchase_probability_180d', 'conditional_spending_180d', 'predicted_clv_180d']
+        np.testing.assert_allclose(scored[score_columns], df[score_columns], atol=1e-10)
         self.assertTrue(df.customer_id.is_unique)
-        self.assertTrue(df.probability.between(0, 1).all())
+        self.assertTrue(df.purchase_probability_180d.between(0, 1).all())
+        segments = pd.read_csv(DATA / 'clv_segments.csv').set_index('segment_id')
+        pd.testing.assert_series_equal(
+            segments.customer_count, df.groupby('segment_id').size(), check_names=False
+        )
+        np.testing.assert_allclose(
+            segments.total_predicted_clv_180d, df.groupby('segment_id').predicted_clv_180d.sum()
+        )
 
     def test_sales_reconcile(self):
         """Verifies daily aggregates reconcile with order-level totals and audit logs."""
@@ -52,12 +61,12 @@ class ArtifactIntegrity(unittest.TestCase):
     def test_splits_purged_and_unique(self):
         """Verifies train, validation, and test splits have temporal buffers and unique snapshots."""
         splits = [
-            pd.read_csv(DATA / f'{split}_snapshots.csv', parse_dates=['snapshot_date'])
+            pd.read_csv(DATA / f'clv_{split}_snapshots.csv', parse_dates=['snapshot_date'])
             for split in ['train', 'validation', 'test']
         ]
         for current_split, next_split in zip(splits, splits[1:]):
-            self.assertLess(
-                current_split.snapshot_date.max() + pd.Timedelta(days=30),
+            self.assertLessEqual(
+                current_split.snapshot_date.max() + pd.Timedelta(days=HORIZON),
                 next_split.snapshot_date.min(),
             )
         for split_df in splits:

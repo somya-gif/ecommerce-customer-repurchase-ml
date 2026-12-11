@@ -1,0 +1,31 @@
+relationship 9598ab9c-d801-5236-b26a-241e6c108bcd
+	fromColumn: 'Daily Sales'.'Date'
+	toColumn: 'Calendar'.'Date'
+
+relationship 9838a6db-255d-513f-b21e-c17a6698479a
+	fromColumn: 'Orders'.'Date'
+	toColumn: 'Calendar'.'Date'
+
+relationship 41c3e666-10f5-5e7b-aaa5-62c8f591e554
+	fromColumn: 'Orders'.'Customer ID'
+	toColumn: 'Customers'.'Customer ID'
+
+relationship 025682cc-a95a-542c-a0cf-3b9de71f4034
+	fromColumn: 'Predictions'.'Customer ID'
+	toColumn: 'Customers'.'Customer ID'
+
+relationship 2e6d5f48-547e-5769-ad33-9c8afc180b80
+	fromColumn: 'Predictions'.'Snapshot Date'
+	toColumn: 'Calendar'.'Date'
+
+relationship c33c75de-3906-5429-980b-f5cc6e8eb555
+	fromColumn: 'Predictions'.'Segment ID'
+	toColumn: 'Segments'.'Segment ID'
+
+relationship b8c5f00d-fb80-5c19-93ef-e66daa6f55ac
+	fromColumn: 'Model Performance'.'Test Date'
+	toColumn: 'Calendar'.'Date'
+
+relationship caaa8dca-5950-59b7-8ecb-38426f18cfdc
+	fromColumn: 'Benchmark'.'Test Date'
+	toColumn: 'Calendar'.'Date'

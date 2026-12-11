@@ -1,0 +1,50 @@
+table 'Benchmark'
+	lineageTag: 1252f76c-a71b-54d2-ab6f-2c3ad4e69081
+
+	measure 'Mean Absolute Error' = MAX('Benchmark'[MAE])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 15a8fcec-b79d-5d4b-a2c2-0471dd1cc4bb
+
+	measure 'Root Mean Squared Error' = MAX('Benchmark'[RMSE])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 96f35bf0-c0ec-52fd-971a-b10accb698c8
+
+	column 'Test Date'
+		dataType: dateTime
+		lineageTag: 978adb66-af35-5623-ae30-1ec9305aa4dd
+		summarizeBy: none
+		sourceColumn: snapshot_date
+		formatString: yyyy-MM-dd
+
+	column 'Model'
+		dataType: string
+		lineageTag: dd34ce99-99c8-5621-bd35-8aff1cb583e5
+		summarizeBy: none
+		sourceColumn: model
+
+	column 'MAE'
+		dataType: double
+		lineageTag: 00afda7e-4836-580d-bd0a-ade797048ad7
+		summarizeBy: none
+		sourceColumn: mae
+		formatString: £#,0;–£#,0;£0
+
+	column 'RMSE'
+		dataType: double
+		lineageTag: 7eb54fb8-79c9-586d-82ab-ce9a0febac50
+		summarizeBy: none
+		sourceColumn: rmse
+		formatString: £#,0;–£#,0;£0
+
+	partition 'Benchmark' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="clv_baselines"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"snapshot_date", "model", "mae", "rmse"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"snapshot_date", type datetime}, {"model", type text}, {"mae", type number}, {"rmse", type number}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

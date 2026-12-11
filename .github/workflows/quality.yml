@@ -3,9 +3,25 @@ on: [push, pull_request]
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: retention_lens
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
+      PGHOST: 127.0.0.1
+      PGDATABASE: retention_lens
+      PGUSER: postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,5 +30,10 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Rebuild public dataset locally on the runner
-        run: python -m src.pipeline
-      - run: python -m unittest discover -s tests -v
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: python -m src.etl
+      - name: Test models, generated exports and warehouse refresh
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: python -m unittest discover -s tests -v

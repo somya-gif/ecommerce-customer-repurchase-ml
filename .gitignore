@@ -2,8 +2,13 @@
 __pycache__/
 data/raw/
 *.log
-.streamlit/secrets.toml
 **/.pbi/cache.abf
 **/.pbi/localSettings.json
 artifacts/schema_cache/
 data/processed/
+
+artifacts/clv_model.joblib
+artifacts/clv_metrics.json
+.local/
+*.pbix
+artifacts/data_quality.json

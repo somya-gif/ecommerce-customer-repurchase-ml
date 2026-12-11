@@ -1,0 +1,94 @@
+table 'Model Performance'
+	lineageTag: c9b35712-8baa-5e7f-9155-1dc33edaa455
+
+	measure 'Purchase ROC-AUC' = MAX('Model Performance'[ROC AUC])
+		formatString: 0.000
+		lineageTag: cb911902-c25a-51e1-94f8-9a7742015bcd
+
+	measure 'CLV Absolute Error' = MAX('Model Performance'[CLV MAE])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 1a543a2c-8891-5c42-b2a1-56a11f842244
+
+	measure 'CLV Root Mean Squared Error' = MAX('Model Performance'[CLV RMSE])
+		formatString: £#,0;–£#,0;£0
+		lineageTag: 631261dd-e31e-559d-a132-f6e4c9b31af7
+
+	measure 'Forecast Bias' = MAX('Model Performance'[Aggregate Bias])
+		formatString: 0.0%
+		lineageTag: aa3433aa-b97c-5142-bd51-8eb76c3fed86
+
+	column 'Test Date'
+		dataType: dateTime
+		lineageTag: 78130b26-b782-5cd8-8937-995b72364a5d
+		summarizeBy: none
+		sourceColumn: snapshot_date
+		formatString: yyyy-MM-dd
+
+	column 'Customers'
+		dataType: int64
+		lineageTag: a864cc00-23cd-5c4c-986e-5f8d983e7eb4
+		summarizeBy: none
+		sourceColumn: customers
+		formatString: #,0
+
+	column 'ROC AUC'
+		dataType: double
+		lineageTag: 0d6635bd-7a67-5d47-aa8e-8a77f85a7df4
+		summarizeBy: none
+		sourceColumn: roc_auc
+		formatString: 0.000
+
+	column 'Average Precision'
+		dataType: double
+		lineageTag: 377993fb-8cb5-5c03-bd07-3174387d6b0b
+		summarizeBy: none
+		sourceColumn: average_precision
+		formatString: 0.000
+
+	column 'Brier Score'
+		dataType: double
+		lineageTag: 1ef05696-066f-59cd-a2df-32a6ff1eb6b6
+		summarizeBy: none
+		sourceColumn: brier
+		formatString: 0.000
+
+	column 'CLV MAE'
+		dataType: double
+		lineageTag: 37cae175-86ca-5de7-a925-2fe54fb9d732
+		summarizeBy: none
+		sourceColumn: clv_mae
+		formatString: £#,0;–£#,0;£0
+
+	column 'CLV RMSE'
+		dataType: double
+		lineageTag: da05db78-8357-5f6b-afb2-7d3ca71e63ba
+		summarizeBy: none
+		sourceColumn: clv_rmse
+		formatString: £#,0;–£#,0;£0
+
+	column 'WAPE'
+		dataType: double
+		lineageTag: 9ce18cb0-3948-5f92-8e23-af7d76fd2530
+		summarizeBy: none
+		sourceColumn: clv_wape
+		formatString: 0.0%
+
+	column 'Aggregate Bias'
+		dataType: double
+		lineageTag: e019b882-e2f1-598b-bac9-d53b81e1cd98
+		summarizeBy: none
+		sourceColumn: aggregate_bias
+		formatString: 0.0%
+
+	partition 'Model Performance' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="clv_model_performance"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"snapshot_date", "customers", "roc_auc", "average_precision", "brier", "clv_mae", "clv_rmse", "clv_wape", "aggregate_bias"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"snapshot_date", type datetime}, {"customers", Int64.Type}, {"roc_auc", type number}, {"average_precision", type number}, {"brier", type number}, {"clv_mae", type number}, {"clv_rmse", type number}, {"clv_wape", type number}, {"aggregate_bias", type number}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

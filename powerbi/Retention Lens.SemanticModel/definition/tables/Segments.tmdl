@@ -1,0 +1,50 @@
+table 'Segments'
+	lineageTag: 362657ca-6f70-50d5-92ad-b83628f08a50
+
+	column 'Segment ID'
+		dataType: int64
+		lineageTag: bc3ef954-4130-544f-ad38-b99da15a00f5
+		summarizeBy: none
+		sourceColumn: segment_id
+		formatString: 0
+
+	column 'Customers'
+		dataType: int64
+		lineageTag: 9dea7fd4-b7a8-5fde-9b8a-476e25ee01c8
+		summarizeBy: none
+		sourceColumn: customer_count
+		formatString: #,0
+
+	column 'Median Recency (Days)'
+		dataType: double
+		lineageTag: ef7ca520-0c53-5bf7-8cd8-0ac7e692af20
+		summarizeBy: none
+		sourceColumn: median_recency_days
+		formatString: 0.0
+
+	column 'Median Orders'
+		dataType: double
+		lineageTag: 939d7cb4-12b8-5430-a7c6-8defe290f5be
+		summarizeBy: none
+		sourceColumn: median_orders_180d
+		formatString: 0.0
+
+	column 'Median 180-Day Spend'
+		dataType: double
+		lineageTag: 424ab6dc-f0ab-50cc-befe-bbb18531b055
+		summarizeBy: none
+		sourceColumn: median_revenue_180d
+		formatString: £#,0;–£#,0;£0
+
+	partition 'Segments' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database(PgServer, PgDatabase),
+				    Data = Source{[Schema="retention", Item="clv_segments"]}[Data],
+				    Selected = Table.SelectColumns(Data, {"segment_id", "customer_count", "median_recency_days", "median_orders_180d", "median_revenue_180d"}),
+				    Typed = Table.TransformColumnTypes(Selected, {{"segment_id", Int64.Type}, {"customer_count", Int64.Type}, {"median_recency_days", type number}, {"median_orders_180d", type number}, {"median_revenue_180d", type number}})
+				in
+				    Typed
+
+		annotation PBI_ResultType = Table

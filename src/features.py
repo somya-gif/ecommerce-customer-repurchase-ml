@@ -1,5 +1,5 @@
 """
-Feature engineering and data cleaning for repeat purchase prediction.
+Historical customer features and transaction cleaning.
 """
 
 from typing import Tuple, Dict, Any
@@ -25,20 +25,12 @@ FEATURES = [
 def snapshot(
     orders: pd.DataFrame,
     cutoff: str,
-    with_label: bool = False,
-    observation_end: str = None,
 ) -> pd.DataFrame:
     """
     Computes point-in-time RFM and tenure features for all customers who made
     at least one purchase strictly before the given cutoff date.
-    
-    If with_label=True, looks forward 30 days to see if the customer bought again.
     """
     cutoff = pd.Timestamp(cutoff)
-    end = cutoff + pd.Timedelta(days=30)
-
-    if with_label and (observation_end is None or end > pd.Timestamp(observation_end)):
-        raise ValueError('Full 30-day outcome window required to avoid censored labels.')
 
     # Filter orders strictly before the cutoff to prevent data leakage
     history = orders.loc[orders.order_date < cutoff].sort_values(['order_date', 'order_id'])
@@ -82,14 +74,6 @@ def snapshot(
     # Geographic indicator
     features['is_uk'] = (features.country == 'United Kingdom').astype(int)
     features['snapshot_date'] = cutoff
-
-    # Target: 1 if customer ordered in [cutoff, cutoff + 30 days), else 0
-    if with_label:
-        buyers = orders.loc[
-            (orders.order_date >= cutoff) & (orders.order_date < end),
-            'customer_id',
-        ]
-        features['target'] = features.index.isin(buyers).astype(int)
 
     return features.reset_index().drop(columns=['first', 'last'])
 

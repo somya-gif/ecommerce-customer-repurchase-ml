@@ -12,6 +12,7 @@ from sklearn.preprocessing import StandardScaler
 from .features import quality_and_clean
 from .clv_features import CLV_FEATURES, clv_snapshot, temporal_splits
 from .clv_model import fit, predict, evaluate
+from .segmentation import segment_customers
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data/processed'
@@ -148,9 +149,15 @@ def main():
     if not xlsx_path.exists():
         if not archive_path.exists():
             print(f'Downloading UCI dataset from {DATA_URL}...', flush=True)
-            urllib.request.urlretrieve(DATA_URL, archive_path)
+            partial = archive_path.with_suffix('.part')
+            urllib.request.urlretrieve(DATA_URL, partial)
+            with zipfile.ZipFile(partial) as source_zip:
+                source_zip.getinfo('online_retail_II.xlsx')
+            partial.replace(archive_path)
         with zipfile.ZipFile(archive_path) as z:
-            xlsx_path.write_bytes(z.read('online_retail_II.xlsx'))
+            partial = xlsx_path.with_suffix('.part')
+            partial.write_bytes(z.read('online_retail_II.xlsx'))
+            partial.replace(xlsx_path)
 
     print('Reading and parsing transactions from Excel...', flush=True)
     source = pd.concat(pd.read_excel(xlsx_path, sheet_name=None).values(), ignore_index=True)
@@ -187,12 +194,18 @@ def main():
         baselines[name] = {'mae': float(np.abs(actual-estimate).mean()),
                            'rmse': float(np.sqrt(np.mean((actual-estimate)**2)))}
     latest = predict(bundle, clv_snapshot(orders, observation_end))
+    latest, segment_summary = segment_customers(latest)
+    segment_summary.to_csv(DATA / 'clv_segments.csv', index=False)
     latest['model_version'] = 'clv-v2'
     latest.to_csv(DATA / 'clv_customer_predictions.csv', index=False)
     purchases.to_csv(DATA / 'fact_sales.csv', index=False)
     credits.to_csv(DATA / 'fact_credits.csv', index=False)
     joblib.dump(bundle, ARTIFACTS / 'clv_model.joblib', compress=3)
     report = {'horizon_days': 180, 'currency': 'GBP', 'validation_candidates': comparison,
+              'classifier_validation': bundle['classifier_validation'],
+              'classifier_log_features': bundle['classifier_log_features'],
+              'selected_spending_model': bundle['spending_model'],
+              'smearing_factor': bundle['smearing'],
               'selected_log_target': bundle['log_target'], 'test': metrics, 'baselines': baselines,
               'splits': {k: sorted(v.snapshot_date.dt.strftime('%Y-%m-%d').unique().tolist()) for k,v in splits.items()}}
     dump_json(ARTIFACTS / 'clv_metrics.json', report)
