@@ -104,7 +104,7 @@ elif page == 'Customer prediction':
     stats_df = pd.DataFrame({
         'Question': [
             'How many total orders have they placed?',
-            'How much total money have they spent?',
+            'What is their gross purchase value before credits?',
             'What is their average spend per order?',
             'How many orders in the last 30 days?',
             'How many orders in the last 90 days?',
@@ -153,12 +153,13 @@ elif page == 'Campaign shortlist':
     st.caption('Filter customers by purchase likelihood and minimum spending, then download the list as a CSV.')
 
     chosen_bands = st.multiselect('Purchase Likelihood Band:', ['Low', 'Medium', 'High'], default=['High'])
-    min_spend = st.number_input('Minimum Lifetime Spend (£):', min_value=0.0, value=0.0)
+    min_spend = st.number_input('Minimum Gross Lifetime Spend (£):', min_value=0.0, value=0.0)
 
     selected_audience = predictions_df[
         predictions_df.likelihood_band.isin(chosen_bands) & (predictions_df.revenue_lifetime >= min_spend)
     ].sort_values('probability', ascending=False)
 
+    st.caption('Likelihood bands are descriptive; the classification threshold is optimized separately on validation data.')
     uploaded_file = st.file_uploader('Or upload a CSV with a customer_id column to check specific customers:', type=['csv'])
     if uploaded_file:
         try:
@@ -168,10 +169,9 @@ elif page == 'Campaign shortlist':
             if 'customer_id' not in uploaded_ids:
                 raise ValueError("The uploaded CSV must have a column named 'customer_id'.")
             uploaded_ids['customer_id'] = uploaded_ids.customer_id.str.strip()
-            selected_audience = uploaded_ids[['customer_id']].drop_duplicates().merge(
-                predictions_df, on='customer_id', how='left', validate='one_to_one'
-            )
-            unfound = selected_audience.probability.isna().sum()
+            ids = uploaded_ids.customer_id.dropna().drop_duplicates()
+            unfound = int((~ids.isin(predictions_df.customer_id)).sum())
+            selected_audience = selected_audience[selected_audience.customer_id.isin(ids)]
             if unfound:
                 st.warning(f"{unfound} customer IDs were not found in our store database.")
         except Exception as err:
@@ -204,7 +204,7 @@ else:
     c4.metric('Brier Score (Error)', f"{test_metrics['brier_score']:.3f}", help='Measures probability error (lower is better)')
 
     st.subheader('Candidate Models Compared')
-    st.caption('We trained 3 candidate algorithms on past data. Gradient Boosting performed the best on validation tests:')
+    st.caption(f"Selected model: {metrics['selected_model']}. Selection criterion: validation average precision.")
     candidates_df = pd.DataFrame(metrics['validation_candidates']).drop(columns='confusion_matrix_tn_fp_fn_tp')
     st.dataframe(candidates_df, hide_index=True)
 
@@ -212,6 +212,6 @@ else:
     st.dataframe(read_table('model_performance.csv'), hide_index=True)
 
     st.subheader('Which Customer Signals Matter Most?')
-    st.caption('Shows how much accuracy drops when each feature is shuffled. High bars mean the feature is very important.')
+    st.caption('Shows how much validation average precision drops when each feature is shuffled. High bars mean the feature is very important.')
     feature_importance_df = read_table('feature_importance.csv')
     st.bar_chart(feature_importance_df.set_index('feature')['ap_decrease'])
