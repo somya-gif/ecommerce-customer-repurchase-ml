@@ -47,7 +47,12 @@ def calculate_metrics(y_true, y_prob, threshold: float) -> dict:
     """Calculates classification evaluation metrics and top-decile lift."""
     pred = y_prob >= threshold
     top_n = max(1, int(np.ceil(len(y_true) * 0.1)))
-    top_indices = np.argsort(-y_prob, kind='stable')[:top_n]
+    y_prob = np.asarray(y_prob)
+    y = np.asarray(y_true)
+    boundary = np.sort(y_prob)[-top_n]
+    above = y_prob > boundary
+    tied = y_prob == boundary
+    top_precision = (y[above].sum() + (top_n - above.sum()) * y[tied].mean()) / top_n
     base_rate = float(np.mean(y_true))
 
     return {
@@ -60,8 +65,8 @@ def calculate_metrics(y_true, y_prob, threshold: float) -> dict:
         'precision': float(precision_score(y_true, pred, zero_division=0)),
         'recall': float(recall_score(y_true, pred, zero_division=0)),
         'f1': float(f1_score(y_true, pred, zero_division=0)),
-        'precision_at_top_10pct': float(np.asarray(y_true)[top_indices].mean()),
-        'lift_at_top_10pct': float(np.asarray(y_true)[top_indices].mean() / base_rate),
+        'precision_at_top_10pct': float(top_precision),
+        'lift_at_top_10pct': float(top_precision / base_rate),
         'confusion_matrix_tn_fp_fn_tp': confusion_matrix(y_true, pred, labels=[0, 1]).ravel().tolist(),
     }
 
@@ -255,8 +260,11 @@ def main():
             **calculate_metrics(val_df.target, val_probs, 0.5),
         })
 
-    # Select Logistic Regression as the primary production model
-    best_name = 'logistic'
+    # Select the strongest non-baseline model using validation data only.
+    best_name = max(
+        (row for row in validation_comparison if row['model'] != 'base_rate'),
+        key=lambda row: row['average_precision'],
+    )['model']
     selected_model = fitted_models[best_name]
     print(f'Selected production model: {best_name}', flush=True)
 
