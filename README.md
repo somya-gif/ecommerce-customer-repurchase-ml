@@ -1,45 +1,37 @@
 # Retention Lens
 
-This project forecasts the next 180 days of gross purchase revenue for existing customers of a UK online retailer. It uses both years of the UCI Online Retail II dataset.
+Two Jupyter notebooks turn the UCI Online Retail II workbook into customer forecasts and a local Power BI report.
 
-- **Repeat purchase.** Logistic regression estimates the probability of a purchase in the next 180 days.
-- **Conditional spending.** Linear regression fits log gross GBP spend among returning buyers. A training-based smearing factor converts predictions back to pounds.
-- **Expected CLV.** The pipeline multiplies purchase probability by predicted spending given a purchase.
-- **Customer segments.** K-Means groups the latest customer snapshot using recency, order frequency, and gross spending. Segment profiles summarize their predicted CLV and recent behavior.
+| Run in order | What happens |
+| --- | --- |
+| [01_clean_data.ipynb](01_clean_data.ipynb) | Read both Excel sheets with pandas, remove duplicate lines, separate purchases and credits, audit totals and build order and customer tables. |
+| [02_model_and_publish.ipynb](02_model_and_publish.ipynb) | Build time-based customer features, train the two models, evaluate a later 180-day window, segment customers and publish the results to MySQL. |
+| [Retention Lens.pbip](powerbi/Retention%20Lens.pbip) | Open the four-page report in Power BI Desktop and refresh its MySQL Import connection. |
 
 ## Run on Windows
 
-Install Python 3.12 alongside your current Python version, then run `START_WINDOWS.bat` from the repository root. You can also run these commands in PowerShell:
+From the repository folder in PowerShell, use Python 3.12.
 
-```powershell
+~~~powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m src.pipeline
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m jupyterlab
+~~~
 
-The first run fetches the source workbook from UCI and caches it in `data/raw`. Scoring exports appear in `data/processed` and model metrics in `artifacts/clv_metrics.json`.
+Open Notebook 1 and run all cells, then open Notebook 2 using the same kernel. You can stop before its final cell until MySQL is ready. The first run downloads [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) if the workbook is missing. Generated CSVs and fitted model files stay in the local data and artifacts folders.
 
-## PostgreSQL and Power BI
+## How the models work
 
-Run `./RUN_ETL.ps1` after configuring a local database and credentials. Use `./RUN_ETL.ps1 -LoadOnly` to reload verified outputs without training again. The loader refreshes the `retention` schema in one transaction.
+Each customer snapshot uses purchases before its cutoff. Logistic regression estimates the chance of another purchase in the next 180 days. A conditional linear regression estimates spending among buyers, with validation-based model selection and retransformation correction for the log target. Their product is expected gross revenue in GBP over those 180 days. The notebook compares held-out results with prior 180-day spending, a direct regression and the training mean. K-Means groups customers by purchase recency, frequency and spend.
 
-Open the Power BI project in the `powerbi` directory. The report includes sales, customer opportunities, retention cohorts, and held-out model evaluation. Power Query imports the PostgreSQL warehouse, and the semantic model includes DAX measures and dimension relationships.
+## Connect MySQL and Power BI
 
-See the [Windows and Power BI setup guide](docs/WINDOWS_AND_POWER_BI.md).
+Create a dedicated MySQL 8 database named retention_lens and give the publishing user table creation, read, write, rename and drop permissions in that database. The publication stages a full refresh before switching the tables. Use this database only for project outputs.
 
-## Reporting
+Set MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE and MYSQL_USER in the shell before starting Jupyter if needed. Defaults are 127.0.0.1, port 3306 and retention_lens. The notebook prompts privately for the password. For Power BI Desktop install the MySQL Connector/NET provider, open the PBIP file, set MySqlServer and MySqlDatabase under Transform data → Edit parameters, then refresh and enter your local database credentials in Desktop. The report includes sales overview, customer opportunity, retention and model validation. Its companion folders contain Power BI report and model definitions.
 
-| Export | Contents |
-| --- | --- |
-| `clv_customer_predictions.csv` | Latest purchase probability, conditional spending, CLV and segment per customer |
-| `clv_segments.csv` | Segment counts, typical behavior and aggregate predicted CLV |
-| `clv_model_performance.csv` | Metrics from the held-out 180-day test set |
-| `daily_sales.csv`, `cohort_retention.csv`, `monthly_retention.csv` | Daily sales reconciliation, cohort retention and monthly customer trends |
-| `customers.csv`, `calendar.csv`, `sales_orders.csv` | Customer and date dimensions and order-level sales |
+The database holds cleaned purchase and credit lines, orders, customers, a calendar, sales and retention summaries, training and validation snapshots, test predictions with observed outcomes, latest customer predictions, segment summaries, model performance, baselines and the cleaning audit. The Python functions in src support the notebooks. Run the automated checks after generating the outputs.
 
-See the [data dictionary](docs/DATA_DICTIONARY.md) and [model card](docs/MODEL_CARD.md) for definitions and evaluation details.
-
-## Data source
-
-Chen, D. (2012). *Online Retail II*. UCI Machine Learning Repository. [DOI 10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D). CC BY 4.0.
+~~~powershell
+.\.venv\Scripts\python -m unittest discover -s tests -v
+~~~

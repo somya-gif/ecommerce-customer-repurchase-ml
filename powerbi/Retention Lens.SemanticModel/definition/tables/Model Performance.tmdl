@@ -84,8 +84,7 @@ table 'Model Performance'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="clv_model_performance"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `clv_model_performance`"]),
 				    Selected = Table.SelectColumns(Data, {"snapshot_date", "customers", "roc_auc", "average_precision", "brier", "clv_mae", "clv_rmse", "clv_wape", "aggregate_bias"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"snapshot_date", type datetime}, {"customers", Int64.Type}, {"roc_auc", type number}, {"average_precision", type number}, {"brier", type number}, {"clv_mae", type number}, {"clv_rmse", type number}, {"clv_wape", type number}, {"aggregate_bias", type number}})
 				in

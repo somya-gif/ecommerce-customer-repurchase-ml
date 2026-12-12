@@ -40,8 +40,7 @@ table 'Benchmark'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="clv_baselines"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `clv_baselines`"]),
 				    Selected = Table.SelectColumns(Data, {"snapshot_date", "model", "mae", "rmse"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"snapshot_date", type datetime}, {"model", type text}, {"mae", type number}, {"rmse", type number}})
 				in

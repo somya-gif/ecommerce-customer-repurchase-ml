@@ -12,3 +12,5 @@ artifacts/clv_metrics.json
 .local/
 *.pbix
 artifacts/data_quality.json
+.ipynb_checkpoints/
+.env

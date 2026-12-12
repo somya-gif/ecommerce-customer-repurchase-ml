@@ -5,7 +5,7 @@ model Model
 	sourceQueryCulture: en-GB
 
 	annotation __PBI_TimeIntelligenceEnabled = 0
-	annotation PBI_QueryOrder = ["PgServer", "PgDatabase", "Calendar", "Customers", "Daily Sales", "Orders", "Segments", "Predictions", "Cohorts", "Monthly Retention", "Model Performance", "Benchmark"]
+	annotation PBI_QueryOrder = ["MySqlServer", "MySqlDatabase", "Calendar", "Customers", "Daily Sales", "Orders", "Segments", "Predictions", "Cohorts", "Monthly Retention", "Model Performance", "Benchmark"]
 
 ref table 'Calendar'
 ref table 'Customers'

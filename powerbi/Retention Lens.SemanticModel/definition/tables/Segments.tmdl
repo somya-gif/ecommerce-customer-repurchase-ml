@@ -40,8 +40,7 @@ table 'Segments'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="clv_segments"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `clv_segments`"]),
 				    Selected = Table.SelectColumns(Data, {"segment_id", "customer_count", "median_recency_days", "median_orders_180d", "median_revenue_180d"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"segment_id", Int64.Type}, {"customer_count", Int64.Type}, {"median_recency_days", type number}, {"median_orders_180d", type number}, {"median_revenue_180d", type number}})
 				in

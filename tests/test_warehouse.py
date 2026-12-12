@@ -1,45 +1,30 @@
-"""Integration checks for publishing forecasts and transactional refreshes."""
-
+"""Exercise the MySQL publication against a dedicated integration-test database."""
 import os
 import unittest
 from unittest.mock import patch
 
 import pandas as pd
-import psycopg
-
-from src import etl
-from src.pipeline import DATA
 
 
-@unittest.skipUnless(os.environ.get('PGDATABASE'), 'Set PostgreSQL connection settings to test ETL.')
+@unittest.skipUnless(os.getenv("RETENTION_TEST_MYSQL_URL"), "Dedicated MySQL test database required")
 class WarehouseTests(unittest.TestCase):
-    def test_refresh_is_complete_and_repeatable(self):
-        expected_sales = pd.read_csv(DATA / 'daily_sales.csv')
-        expected_predictions = pd.read_csv(DATA / 'clv_customer_predictions.csv')
-        with psycopg.connect(connect_timeout=5, autocommit=True) as connection:
-            first = etl.refresh(connection)
-            self.assertEqual(etl.refresh(connection), first)
-            actual = connection.execute("""
-                SELECT
-                    (SELECT sum(gross_sales) FROM retention.daily_sales),
-                    (SELECT count(*) FROM retention.clv_customer_predictions),
-                    (SELECT sum(customer_count) FROM retention.clv_segments),
-                    (SELECT coalesce(sum(predicted_clv_180d), 0) FROM retention.clv_customer_predictions),
-                    (SELECT count(*) FROM retention.clv_baselines)
-            """).fetchone()
-        self.assertAlmostEqual(float(actual[0]), expected_sales.gross_sales.sum(), places=4)
-        self.assertEqual(actual[1], len(expected_predictions))
-        self.assertEqual(actual[2], actual[1])
-        self.assertAlmostEqual(actual[3], expected_predictions.predicted_clv_180d.sum(), places=4)
-        self.assertEqual(actual[4], 4)
+    def test_publish_and_recover(self):
+        from sqlalchemy import create_engine
+        from src.mysql_store import publish
 
-    def test_failed_refresh_preserves_published_tables(self):
-        with psycopg.connect(connect_timeout=5, autocommit=True) as connection:
-            etl.refresh(connection)
-            with patch.object(etl, 'load_csv', side_effect=ValueError('unreadable export')):
-                with self.assertRaisesRegex(ValueError, 'unreadable export'):
-                    etl.refresh(connection)
-            predictions, = connection.execute(
-                'SELECT count(*) FROM retention.clv_customer_predictions'
-            ).fetchone()
-            self.assertGreater(predictions, 0)
+        engine = create_engine(os.environ["RETENTION_TEST_MYSQL_URL"])
+        self.addCleanup(engine.dispose)
+        table = "publication_test"
+        data = pd.DataFrame({"customer_id": ["001", "002"], "prediction": [12.5, 0.0]})
+        with patch("src.mysql_store.datasets", return_value=[(table, data)]):
+            for _ in range(2):
+                self.assertEqual(publish(engine)[table], 2)
+
+        def broken_run():
+            yield table, data.iloc[:1]
+            raise ValueError("interrupted")
+
+        with patch("src.mysql_store.datasets", broken_run), self.assertRaisesRegex(ValueError, "interrupted"):
+            publish(engine)
+        observed = pd.read_sql_table(table, engine).sort_values("customer_id").reset_index(drop=True)
+        pd.testing.assert_frame_equal(observed, data)

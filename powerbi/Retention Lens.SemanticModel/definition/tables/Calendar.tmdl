@@ -25,8 +25,7 @@ table 'Calendar'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="calendar"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `calendar`"]),
 				    Selected = Table.SelectColumns(Data, {"date", "month", "year"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"date", type datetime}, {"month", type text}, {"year", Int64.Type}})
 				in

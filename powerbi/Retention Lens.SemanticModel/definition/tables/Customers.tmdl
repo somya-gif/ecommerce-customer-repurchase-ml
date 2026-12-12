@@ -30,8 +30,7 @@ table 'Customers'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="customers"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `customers`"]),
 				    Selected = Table.SelectColumns(Data, {"customer_id", "country", "first_observed_purchase", "cohort"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"customer_id", type text}, {"country", type text}, {"first_observed_purchase", type datetime}, {"cohort", type text}})
 				in

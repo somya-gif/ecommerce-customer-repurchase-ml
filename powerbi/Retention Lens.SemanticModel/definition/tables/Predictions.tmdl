@@ -66,8 +66,7 @@ table 'Predictions'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="clv_customer_predictions"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `clv_customer_predictions`"]),
 				    Selected = Table.SelectColumns(Data, {"customer_id", "snapshot_date", "segment_id", "purchase_probability_180d", "conditional_spending_180d", "predicted_clv_180d"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"customer_id", type text}, {"snapshot_date", type datetime}, {"segment_id", Int64.Type}, {"purchase_probability_180d", type number}, {"conditional_spending_180d", type number}, {"predicted_clv_180d", type number}})
 				in

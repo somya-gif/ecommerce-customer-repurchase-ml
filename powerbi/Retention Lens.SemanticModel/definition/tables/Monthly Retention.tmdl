@@ -47,8 +47,7 @@ table 'Monthly Retention'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="monthly_retention"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `monthly_retention`"]),
 				    Selected = Table.SelectColumns(Data, {"month", "active_customers", "previous_month_customers", "retained_from_previous_month", "returning_customers"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"month", type text}, {"active_customers", Int64.Type}, {"previous_month_customers", Int64.Type}, {"retained_from_previous_month", Int64.Type}, {"returning_customers", Int64.Type}})
 				in

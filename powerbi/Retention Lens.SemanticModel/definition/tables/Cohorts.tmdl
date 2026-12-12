@@ -36,8 +36,7 @@ table 'Cohorts'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="cohort_retention"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `cohort_retention`"]),
 				    Selected = Table.SelectColumns(Data, {"cohort", "month_index", "active_customers", "cohort_size"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"cohort", type text}, {"month_index", Int64.Type}, {"active_customers", Int64.Type}, {"cohort_size", Int64.Type}})
 				in

@@ -1,7 +1,7 @@
-expression PgServer = "127.0.0.1:5432" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+expression MySqlServer = "127.0.0.1:3306" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: 3690ac00-a8df-542a-ab02-8810d7b421a0
 	annotation PBI_ResultType = Text
 
-expression PgDatabase = "retention_lens" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+expression MySqlDatabase = "retention_lens" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: 3a04806f-9590-528c-9336-da85a4f7c1c1
 	annotation PBI_ResultType = Text

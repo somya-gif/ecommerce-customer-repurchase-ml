@@ -42,8 +42,7 @@ table 'Orders'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="sales_orders"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `sales_orders`"]),
 				    Selected = Table.SelectColumns(Data, {"order_id", "customer_id", "date", "revenue", "is_repeat_order"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"order_id", type text}, {"customer_id", type text}, {"date", type datetime}, {"revenue", Currency.Type}, {"is_repeat_order", Int64.Type}})
 				in

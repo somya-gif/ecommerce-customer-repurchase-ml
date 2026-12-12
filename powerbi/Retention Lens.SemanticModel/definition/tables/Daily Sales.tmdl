@@ -56,8 +56,7 @@ table 'Daily Sales'
 		mode: import
 		source =
 				let
-				    Source = PostgreSQL.Database(PgServer, PgDatabase),
-				    Data = Source{[Schema="retention", Item="daily_sales"]}[Data],
+				    Data = MySQL.Database(MySqlServer, MySqlDatabase, [Query="SELECT * FROM `daily_sales`"]),
 				    Selected = Table.SelectColumns(Data, {"date", "gross_sales", "net_invoiced_sales", "credits", "orders"}),
 				    Typed = Table.TransformColumnTypes(Selected, {{"date", type datetime}, {"gross_sales", Currency.Type}, {"net_invoiced_sales", Currency.Type}, {"credits", Currency.Type}, {"orders", Int64.Type}})
 				in
